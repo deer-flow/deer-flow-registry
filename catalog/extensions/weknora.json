@@ -13,5 +13,15 @@
   "support": {
     "level": "community-listed",
     "issue_url": "https://github.com/deer-flow/deerflow-extension-weknora/issues"
+  },
+  "compatibility": {
+    "0.1.1": {
+      "verified_hosts": [
+        {
+          "version": "2.2.0",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/48509106803/job/149022476616"
+        }
+      ]
+    }
   }
 }
