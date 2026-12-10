@@ -13,5 +13,15 @@
   "support": {
     "level": "community-listed",
     "issue_url": "https://github.com/deer-flow/deerflow-extension-run-postmortem/issues"
+  },
+  "compatibility": {
+    "0.1.0": {
+      "tested_hosts": [
+        {
+          "ref": "c91576fead144d83f80edeeb25538a01bfe60f33",
+          "ci_url": "https://github.com/deer-flow/deerflow-extension-run-postmortem/actions/runs/48215886215"
+        }
+      ]
+    }
   }
 }

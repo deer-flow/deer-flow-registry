@@ -39,7 +39,11 @@ The default support level is `community-listed`. Registry maintainers can approv
 
 PyPI releases are fetched during the build. The recommended release excludes
 prereleases and yanked files. Python and extension API requirements come from
-PyPI metadata. A verified host version must be backed by a separate test run.
+PyPI metadata. Add optional `compatibility` keyed by the published extension version.
+Use `requires_deerflow` for a maintainer-declared version range such as `>=2.1.0`.
+Use `tested_hosts` for specific host tags or full commits, with a passing CI
+run URL for each. A test against one host does not establish a version range.
+Compatibility records only apply to the matching published version.
 
 GitHub Actions validates pull requests and publishes the marketplace on pushes
 to `main` and on a daily schedule. Deployments of DeerFlow can consume the same

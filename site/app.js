@@ -29,6 +29,30 @@ function link(label, address) {
   return node;
 }
 
+function hostedByDeerFlow(entry) {
+  const url = new URL(entry.repository_url);
+  return url.hostname === "github.com" && url.pathname.startsWith("/deer-flow/");
+}
+
+function supportBadge(entry) {
+  if (entry.support.level === "deerflow-community") {
+    return locale === "zh-CN" ? "DeerFlow 社区维护" : "DeerFlow community maintained";
+  }
+  if (hostedByDeerFlow(entry)) return locale === "zh-CN" ? "DeerFlow 组织托管" : "Hosted by deer-flow";
+  return null;
+}
+
+function hostLabel(ref) {
+  return ref.startsWith("v") ? ref : ref.slice(0, 7);
+}
+
+function compatibilityLabel(compatibility) {
+  if (!compatibility) return null;
+  if (compatibility.requires_deerflow) return `DeerFlow ${compatibility.requires_deerflow}`;
+  const first = compatibility.tested_hosts?.[0];
+  return first ? `DeerFlow ${hostLabel(first.ref)} · ${locale === "zh-CN" ? "已验证" : "tested"}` : null;
+}
+
 function entryURL(entry) {
   const url = new URL(location.href);
   url.searchParams.set("entry", entry.id);
@@ -47,8 +71,16 @@ function render() {
     const button = element("a", "", "card");
     button.href = entryURL(entry).href;
     const copy = copyFor(entry);
-    button.append(element("span", kinds[entry.kind], "chip"), element("h2", copy.title), element("p", copy.description));
-    if (entry.latest_stable_release) button.append(element("span", `v${entry.latest_stable_release.version}`, "version"));
+    const badges = element("div", "", "badges");
+    badges.append(element("span", kinds[entry.kind], "chip"));
+    const badge = supportBadge(entry);
+    if (badge) badges.append(element("span", badge, "chip support-chip"));
+    button.append(badges, element("h2", copy.title), element("p", copy.description));
+    const release = entry.latest_stable_release;
+    if (release) {
+      const compatibility = compatibilityLabel(release.compatibility);
+      button.append(element("span", [`v${release.version}`, compatibility].filter(Boolean).join(" · "), "version"));
+    }
     button.addEventListener("click", event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
@@ -63,10 +95,10 @@ function showDetail(entry) {
   const copy = copyFor(entry);
   const heading = element("h2", copy.title);
   heading.id = "detail-title";
-  const hosting = new URL(entry.repository_url).hostname === "github.com" && new URL(entry.repository_url).pathname.startsWith("/deer-flow/");
+  const badge = supportBadge(entry);
   details.replaceChildren(element("span", kinds[entry.kind], "chip"), heading, element("p", copy.description));
   const support = entry.support.level === "deerflow-community" ? "DeerFlow community support" : "Community listing";
-  details.append(element("p", hosting ? `${support} · Hosted by deer-flow` : support));
+  details.append(element("p", badge ?? support));
   for (const owner of entry.support.maintainers ?? []) {
     const name = owner.type === "github-user" ? owner.login : `${owner.organization}/${owner.slug}`;
     details.append(element("p", `Maintainer: ${name}`));
@@ -81,6 +113,15 @@ function showDetail(entry) {
   if (release) {
     details.append(element("h3", `Latest stable release · ${release.version}`));
     if (release.requires_python) details.append(element("p", `Python ${release.requires_python}`));
+    const compatibility = release.compatibility;
+    if (compatibility?.requires_deerflow) {
+      details.append(element("p", `Declared DeerFlow compatibility: ${compatibility.requires_deerflow}`));
+    }
+    for (const host of compatibility?.tested_hosts ?? []) {
+      const paragraph = element("p", `Tested with DeerFlow ${hostLabel(host.ref)} · `);
+      paragraph.append(link("CI result ↗", host.ci_url));
+      details.append(paragraph);
+    }
     if (release.requires_extension_api) details.append(element("p", `Extension API ${release.requires_extension_api}`));
     details.append(element("p", "From the root of your DeerFlow checkout:"));
     details.append(element("pre", `make extension-install SOURCE="${entry.distribution.package}==${release.version}"`));
