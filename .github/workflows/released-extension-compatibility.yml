@@ -70,7 +70,10 @@ jobs:
           uv sync --locked --group dev
           .venv/bin/python - <<'PY' > "$RUNNER_TEMP/host-constraints.txt"
           from importlib.metadata import version
-          for package in ("deer-flow", "deerflow-harness", "deerflow-extension-api"):
+          import tomllib
+          from pathlib import Path
+          assert tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"] == "2.2.0"
+          for package in ("deerflow-harness", "deerflow-extension-api"):
               print(f"{package}=={version(package)}")
           PY
           grep -Fx 'deerflow-extension-api==0.2.9' "$RUNNER_TEMP/host-constraints.txt"
