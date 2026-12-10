@@ -11,6 +11,8 @@ from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
+from packaging.version import Version
 from packaging.utils import canonicalize_name, parse_sdist_filename, parse_wheel_filename
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +74,16 @@ def validate(entry, directory):
     if kind == "extension":
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", distribution["package"]):
             raise ValueError("expected a normalized PyPI package name")
+        for version, compatibility in entry.get("compatibility", {}).items():
+            Version(version)
+            if "requires_deerflow" in compatibility:
+                SpecifierSet(nonempty(compatibility["requires_deerflow"], "DeerFlow version range"))
+            for host in compatibility.get("tested_hosts", []):
+                ref = host["ref"]
+                if not re.fullmatch(r"[a-f0-9]{40}|v[0-9][A-Za-z0-9.+-]*", ref):
+                    raise ValueError("expected an immutable DeerFlow commit or release tag")
+                if not host["ci_url"].startswith(entry["repository_url"].rstrip("/") + "/actions/runs/"):
+                    raise ValueError("tested host evidence must link to the extension's CI run")
     elif kind == "skill_pack":
         if not re.fullmatch(r"[0-9a-f]{40}", distribution["ref"]):
             raise ValueError("Git Skill sources require a full commit SHA")
@@ -149,6 +161,7 @@ def extension_metadata(entry):
         "version": version,
         "url": f"https://pypi.org/project/{quote(package)}/{quote(version)}/",
         "requires_python": info.get("requires_python"),
+        "compatibility": entry.get("compatibility", {}).get(version, {}),
         "requires_extension_api": ",".join(filter(None, extension_api)) or None,
     }
 

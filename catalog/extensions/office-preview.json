@@ -13,5 +13,15 @@
   "support": {
     "level": "community-listed",
     "issue_url": "https://github.com/deer-flow/deerflow-extension-office-preview/issues"
+  },
+  "compatibility": {
+    "0.1.0": {
+      "tested_hosts": [
+        {
+          "ref": "9ecc73c9926efc44bf28cca2e97f516d151d3014",
+          "ci_url": "https://github.com/deer-flow/deerflow-extension-office-preview/actions/runs/48454955185"
+        }
+      ]
+    }
   }
 }
