@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-knowledge-management",
+  "kind": "extension",
+  "category": "knowledge",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-knowledge-management",
+  "documentation": {
+    "manifest_path": "deerflow_extension_knowledge_management/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-knowledge-management"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-knowledge-management/issues"
+  }
+}

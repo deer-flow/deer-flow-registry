@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-skill-evolution",
+  "kind": "extension",
+  "category": "governance",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-skill-evolution",
+  "documentation": {
+    "manifest_path": "deerflow_extension_skill_evolution/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-skill-evolution"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-skill-evolution/issues"
+  }
+}

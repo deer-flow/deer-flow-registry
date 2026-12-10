@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-weknora",
+  "kind": "extension",
+  "category": "knowledge",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-weknora",
+  "documentation": {
+    "manifest_path": "deerflow_extension_weknora/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-weknora"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-weknora/issues"
+  }
+}

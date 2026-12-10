@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-agent-teams",
+  "kind": "extension",
+  "category": "orchestration",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-agent-teams",
+  "documentation": {
+    "manifest_path": "deerflow_extension_agent_teams/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-agent-teams"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-agent-teams/issues"
+  }
+}

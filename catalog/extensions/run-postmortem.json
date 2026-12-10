@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-run-postmortem",
+  "kind": "extension",
+  "category": "governance",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-run-postmortem",
+  "documentation": {
+    "manifest_path": "deerflow_extension_run_postmortem/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-run-postmortem"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-run-postmortem/issues"
+  }
+}

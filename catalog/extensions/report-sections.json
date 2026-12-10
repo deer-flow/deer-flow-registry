@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-report-sections",
+  "kind": "extension",
+  "category": "workspace",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-report-sections",
+  "documentation": {
+    "manifest_path": "deerflow_extension_report_sections/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-report-sections"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-report-sections/issues"
+  }
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Discover extensions, Skills and MCP servers for DeerFlow.">
+  <title>DeerFlow Marketplace</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap nav">
+      <a class="brand" href="./"><span class="brand-mark">D</span> DeerFlow Marketplace</a>
+      <a class="repo" href="https://github.com/deer-flow/deer-flow-registry">GitHub repository ↗</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">Find an extension<br>for DeerFlow.</h1>
+      <p>Explore extensions, Skill packs and MCP servers for your DeerFlow deployment.</p>
+    </section>
+    <section class="listing" aria-label="Catalog">
+      <div class="tools">
+        <div class="filters" role="group" aria-label="Filter by type">
+          <button type="button" data-kind="all" aria-pressed="true">All</button>
+          <button type="button" data-kind="extension" aria-pressed="false">Extensions</button>
+          <button type="button" data-kind="skill_pack" aria-pressed="false">Skills</button>
+          <button type="button" data-kind="mcp" aria-pressed="false">MCP</button>
+        </div>
+        <label class="search"><span class="sr-only">Search the catalog</span><input type="search" id="query" placeholder="Search extensions, Skills, MCP…"></label>
+      </div>
+      <p id="summary" class="summary" role="status">Loading the catalog…</p>
+      <div class="grid" id="entries"></div>
+    </section>
+  </main>
+  <footer class="wrap footer">
+    <a href="./catalog.json">Catalog JSON</a>
+    <a href="https://github.com/deer-flow/deer-flow-registry#contribute-an-entry">Submit an entry ↗</a>
+  </footer>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="detail-frame">
+      <form method="dialog"><button class="close" title="Close details" aria-label="Close details">×</button></form>
+      <div id="detail-content"></div>
+    </div>
+  </dialog>
+</body>
+</html>
