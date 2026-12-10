@@ -1,0 +1,104 @@
+name: Released extension compatibility
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/released-extension-compatibility.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: ${{ matrix.extension }} on DeerFlow 2.2.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - extension: jev-classify
+            version: '0.1.0'
+          - extension: jev-context
+            version: '0.1.0'
+          - extension: jev-screening
+            version: '0.1.0'
+          - extension: knowledge
+            version: '0.1.0'
+          - extension: knowledge-center
+            version: '0.1.0'
+          - extension: knowledge-management
+            version: '0.1.0'
+          - extension: knowledge-platform
+            version: '0.1.0'
+          - extension: lightrag
+            version: '0.1.0'
+          - extension: office-preview
+            version: '0.1.0'
+          - extension: retrieval
+            version: '0.1.0'
+          - extension: weknora
+            version: '0.1.1'
+          - extension: workflows
+            version: '0.4.0'
+    env:
+      PACKAGE: deerflow-extension-${{ matrix.extension }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: bytedance/deer-flow
+          ref: v2.2.0
+          path: host
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: deer-flow/deerflow-extension-${{ matrix.extension }}
+          ref: v${{ matrix.version }}
+          path: extension-source
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.11.1'
+      - name: Install the locked host
+        working-directory: host/backend
+        run: |
+          uv sync --locked --group dev
+          .venv/bin/python - <<'PY' > "$RUNNER_TEMP/host-constraints.txt"
+          from importlib.metadata import version
+          import tomllib
+          from pathlib import Path
+          assert tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"] == "2.2.0"
+          for package in ("deerflow-harness", "deerflow-extension-api"):
+              print(f"{package}=={version(package)}")
+          PY
+          grep -Fx 'deerflow-extension-api==0.2.9' "$RUNNER_TEMP/host-constraints.txt"
+      - name: Install the published wheel and run offline integration
+        id: compatibility
+        env:
+          PYTHONPATH: ${{ github.workspace }}/host/backend
+        run: |
+          python="$GITHUB_WORKSPACE/host/backend/.venv/bin/python"
+          result=dependency-install-failed
+          if uv pip install --python "$python" --constraint "$RUNNER_TEMP/host-constraints.txt" --only-binary "$PACKAGE" "$PACKAGE==$VERSION"; then
+            stage="$GITHUB_WORKSPACE/extension-tests"
+            mkdir "$stage"
+            cp -R extension-source/tests "$stage/"
+            cp extension-source/pyproject.toml "$stage/"
+            for directory in scripts examples; do
+              if [ -d "extension-source/$directory" ]; then
+                cp -R "extension-source/$directory" "$stage/"
+              fi
+            done
+            result=tests-failed
+            cd "$stage"
+            if "$python" -m pytest -q -rs tests --junitxml="$RUNNER_TEMP/compatibility.xml"; then
+              result=passed
+            fi
+          fi
+          echo "COMPATIBILITY_RESULT=$result"
+          echo "$PACKAGE==$VERSION on DeerFlow 2.2.0: **$result**" >> "$GITHUB_STEP_SUMMARY"
