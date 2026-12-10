@@ -129,6 +129,9 @@ function showDetail(entry) {
     for (const host of compatibility?.verified_hosts ?? []) {
       const paragraph = element("p", `DeerFlow ${host.version}`);
       paragraph.append(verifiedIcon(), document.createTextNode(" · "), link("CI result ↗", host.ci_url));
+      if (host.version.endsWith("-dev")) {
+        paragraph.append(document.createTextNode(locale === "zh-CN" ? " · 仅验证 CI 使用的开发快照" : " · Verified for the development snapshot used by CI"));
+      }
       details.append(paragraph);
     }
     if (release.requires_extension_api) details.append(element("p", `Extension API ${release.requires_extension_api}`));

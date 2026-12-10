@@ -4,11 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       host_version:
-        description: Published DeerFlow version (with or without v)
+        description: DeerFlow release or development version
         type: string
         required: true
+      host_commit:
+        description: Full upstream commit for a development version only
+        type: string
+        required: false
       extension:
-        description: Registry extension ID or package name (empty runs all)
+        description: Comma-separated extension IDs or package names (empty runs all)
         type: string
         required: false
       package_version:
@@ -24,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      host_tag: ${{ steps.plan.outputs.host_tag }}
+      host_ref: ${{ steps.plan.outputs.host_ref }}
       host_version: ${{ steps.plan.outputs.host_version }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
@@ -38,10 +42,11 @@ jobs:
       - id: plan
         env:
           HOST_VERSION: ${{ inputs.host_version }}
+          HOST_COMMIT: ${{ inputs.host_commit }}
           EXTENSION: ${{ inputs.extension }}
           PACKAGE_VERSION: ${{ inputs.package_version }}
         run: |
-          python scripts/plan_compatibility.py --host "$HOST_VERSION" --extension "$EXTENSION" --version "$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
+          python scripts/plan_compatibility.py --host "$HOST_VERSION" --host-commit "$HOST_COMMIT" --extension "$EXTENSION" --version "$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
 
   integration:
     needs: matrix
@@ -59,7 +64,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: bytedance/deer-flow
-          ref: ${{ needs.matrix.outputs.host_tag }}
+          ref: ${{ needs.matrix.outputs.host_ref }}
           path: host
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -99,6 +104,22 @@ jobs:
             mkdir "$stage"
             cp -R extension-source/tests "$stage/"
             cp extension-source/pyproject.toml "$stage/"
+            # Some tests inspect package files relative to the test checkout.
+            # Expose the installed wheel files there without copying source.
+            "$python" - "$stage" <<'PY'
+          from importlib.metadata import distribution
+          import os
+          from pathlib import Path
+          import shutil
+          import sys
+
+          wheel = distribution(os.environ["PACKAGE"])
+          stage = Path(sys.argv[1])
+          for file in wheel.files or ():
+              if len(file.parts) == 2 and file.name == "__init__.py" and file.parts[0].isidentifier():
+                  source = wheel.locate_file(file).parent.resolve()
+                  shutil.copytree(source, stage / file.parts[0], ignore=shutil.ignore_patterns("__pycache__"))
+          PY
             for directory in scripts examples; do
               if [ -d "extension-source/$directory" ]; then
                 cp -R "extension-source/$directory" "$stage/"

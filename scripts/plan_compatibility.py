@@ -50,24 +50,38 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", required=True)
     parser.add_argument("--extension", default="")
+    parser.add_argument("--host-commit", default="")
     parser.add_argument("--version", default="")
     args = parser.parse_args()
 
     version = args.host.removeprefix("v")
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        parser.error("--host requires a published DeerFlow version, e.g. v2.3.0")
-    if args.version and not args.extension:
-        parser.error("--version requires --extension")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-dev)?", version):
+        parser.error("--host requires a DeerFlow version")
+    selectors = [selector.strip() for selector in args.extension.split(",") if selector.strip()]
+    if args.version and len(selectors) != 1:
+        parser.error("--version requires exactly one extension")
     requested_version = str(Version(args.version)) if args.version else ""
-    host_tag = "v" + version
-    release = fetch_json(f"https://api.github.com/repos/bytedance/deer-flow/releases/tags/{host_tag}")
-    if release["prerelease"] or release["draft"] or release["tag_name"] != host_tag:
-        parser.error("--host requires a formal DeerFlow release")
+    if version.endswith("-dev"):
+        if not re.fullmatch(r"[0-9a-f]{40}", args.host_commit):
+            parser.error("development versions require a full host commit")
+        host_ref = args.host_commit
+    else:
+        if args.host_commit:
+            parser.error("--host-commit is only for development versions")
+        host_ref = "v" + version
+        release = fetch_json(f"https://api.github.com/repos/bytedance/deer-flow/releases/tags/{host_ref}")
+        if release["prerelease"] or release["draft"] or release["tag_name"] != host_ref:
+            parser.error("--host requires a formal DeerFlow release")
 
-    entries = select_entries(read_entries(), args.extension)
+    entries = read_entries()
+    if selectors:
+        matches = (select_entries(entries, selector)[0] for selector in selectors)
+        entries = list({entry["id"]: entry for entry in matches}.values())
+    else:
+        entries = select_entries(entries, "")
     with ThreadPoolExecutor(max_workers=6) as pool:
         matrix = list(pool.map(lambda entry: matrix_entry(entry, requested_version), entries))
-    print(f"host_tag={host_tag}")
+    print(f"host_ref={host_ref}")
     print(f"host_version={version}")
     print("matrix=" + json.dumps({"include": matrix}, separators=(",", ":")))
 
