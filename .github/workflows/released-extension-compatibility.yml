@@ -110,6 +110,7 @@ jobs:
           from importlib.metadata import distribution
           import os
           from pathlib import Path
+          import shutil
           import sys
 
           wheel = distribution(os.environ["PACKAGE"])
@@ -117,7 +118,7 @@ jobs:
           for file in wheel.files or ():
               if len(file.parts) == 2 and file.name == "__init__.py" and file.parts[0].isidentifier():
                   source = wheel.locate_file(file).parent.resolve()
-                  (stage / file.parts[0]).symlink_to(source, target_is_directory=True)
+                  shutil.copytree(source, stage / file.parts[0], ignore=shutil.ignore_patterns("__pycache__"))
           PY
             for directory in scripts examples; do
               if [ -d "extension-source/$directory" ]; then
