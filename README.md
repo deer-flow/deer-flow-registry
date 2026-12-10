@@ -49,3 +49,13 @@ Compatibility records only apply to the matching published version.
 GitHub Actions validates pull requests and publishes the marketplace on pushes
 to `main` and on a daily schedule. Deployments of DeerFlow can consume the same
 versioned catalog format and add instance-local installation state.
+
+## Verify a published extension
+
+In Actions, run **Released extension compatibility** with a formal DeerFlow
+release version. Leave the extension input blank to test all catalogued PyPI
+extensions at their latest stable versions. You can select one extension by
+package name or registry ID and optionally give an exact published version.
+The workflow installs the published wheel, pins the host libraries and runs
+its GitHub release tag's offline Python tests. Use the individual passing job
+URL to record compatibility for that exact extension version.
