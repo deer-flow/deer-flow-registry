@@ -42,15 +42,11 @@ function supportBadge(entry) {
   return null;
 }
 
-function hostLabel(ref) {
-  return ref.startsWith("v") ? ref : ref.slice(0, 7);
-}
-
 function compatibilityLabel(compatibility) {
-  if (!compatibility) return null;
-  if (compatibility.requires_deerflow) return `DeerFlow ${compatibility.requires_deerflow}`;
-  const first = compatibility.tested_hosts?.[0];
-  return first ? `DeerFlow ${hostLabel(first.ref)} · ${locale === "zh-CN" ? "已验证" : "tested"}` : null;
+  if (compatibility?.requires_deerflow) return `DeerFlow ${compatibility.requires_deerflow}`;
+  const first = compatibility?.tested_hosts?.[0];
+  if (first) return `DeerFlow ${first.version} · ${locale === "zh-CN" ? "已验证" : "tested"}`;
+  return locale === "zh-CN" ? "DeerFlow 发布版本待验证" : "DeerFlow release compatibility unverified";
 }
 
 function entryURL(entry) {
@@ -118,9 +114,12 @@ function showDetail(entry) {
       details.append(element("p", `Declared DeerFlow compatibility: ${compatibility.requires_deerflow}`));
     }
     for (const host of compatibility?.tested_hosts ?? []) {
-      const paragraph = element("p", `Tested with DeerFlow ${hostLabel(host.ref)} · `);
+      const paragraph = element("p", `Tested with DeerFlow ${host.version} · `);
       paragraph.append(link("CI result ↗", host.ci_url));
       details.append(paragraph);
+    }
+    if (!compatibility?.requires_deerflow && !compatibility?.tested_hosts?.length) {
+      details.append(element("p", compatibilityLabel(compatibility)));
     }
     if (release.requires_extension_api) details.append(element("p", `Extension API ${release.requires_extension_api}`));
     details.append(element("p", "From the root of your DeerFlow checkout:"));
