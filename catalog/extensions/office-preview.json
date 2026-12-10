@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-office-preview",
+  "kind": "extension",
+  "category": "workspace",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-office-preview",
+  "documentation": {
+    "manifest_path": "deerflow_extension_office_preview/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-office-preview"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-office-preview/issues"
+  }
+}

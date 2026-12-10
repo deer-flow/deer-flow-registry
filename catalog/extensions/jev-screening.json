@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-jev-screening",
+  "kind": "extension",
+  "category": "governance",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-jev-screening",
+  "documentation": {
+    "manifest_path": "deerflow_extension_jev_screening/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-jev-screening"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-jev-screening/issues"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-workspace-search",
+  "kind": "extension",
+  "category": "workspace",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-workspace-search",
+  "documentation": {
+    "manifest_path": "deerflow_workspace_search/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-workspace-search"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-workspace-search/issues"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-workflows",
+  "kind": "extension",
+  "category": "orchestration",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-workflows",
+  "documentation": {
+    "manifest_path": "deerflow_extension_workflows/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-workflows"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-workflows/issues"
+  }
+}

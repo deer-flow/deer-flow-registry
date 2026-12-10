@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-retrieval",
+  "kind": "extension",
+  "category": "examples",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-retrieval",
+  "documentation": {
+    "manifest_path": "deerflow_extension_retrieval/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-retrieval"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-retrieval/issues"
+  }
+}

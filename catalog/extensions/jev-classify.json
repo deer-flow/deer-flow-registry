@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-jev-classify",
+  "kind": "extension",
+  "category": "workspace",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-jev-classify",
+  "documentation": {
+    "manifest_path": "deerflow_extension_jev_classify/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-jev-classify"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-jev-classify/issues"
+  }
+}

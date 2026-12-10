@@ -1,0 +1,17 @@
+{
+  "id": "deer-flow/deerflow-extension-knowledge-center",
+  "kind": "extension",
+  "category": "knowledge",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-knowledge-center",
+  "documentation": {
+    "manifest_path": "deerflow_extension_knowledge_center/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-knowledge-center"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-knowledge-center/issues"
+  }
+}
