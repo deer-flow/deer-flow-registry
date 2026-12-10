@@ -80,8 +80,8 @@ def validate(entry, directory):
                 SpecifierSet(nonempty(compatibility["requires_deerflow"], "DeerFlow version range"))
             for host in compatibility.get("verified_hosts", []):
                 host_version = host["version"]
-                if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", host_version):
-                    raise ValueError("expected a published DeerFlow version (for example 2.2.0)")
+                if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-dev)?", host_version):
+                    raise ValueError("expected a DeerFlow release or development version")
                 ci_url = https_url(host["ci_url"])
                 extension_runs = entry["repository_url"].rstrip("/") + "/actions/runs/"
                 registry_job = re.fullmatch(

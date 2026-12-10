@@ -44,7 +44,7 @@ Use `requires_deerflow` for a maintainer-declared version range such as `>=2.1.0
 Use `verified_hosts` for released DeerFlow versions such as `2.2.0`, with a passing
 CI run URL for each. Tests against unreleased commits do not establish release
 compatibility. A test against one release does not establish a version range.
-Compatibility records only apply to the matching published version.
+Compatibility records only apply to the matching published extension version. A development host record covers only the specific snapshot in its linked CI job.
 
 GitHub Actions validates pull requests and publishes the marketplace on pushes
 to `main` and on a daily schedule. Deployments of DeerFlow can consume the same
@@ -53,9 +53,9 @@ versioned catalog format and add instance-local installation state.
 ## Verify a published extension
 
 In Actions, run **Released extension compatibility** with a formal DeerFlow
-release version. Leave the extension input blank to test all catalogued PyPI
+release version, or a development version and its full upstream commit. Leave the extension input blank to test all catalogued PyPI
 extensions at their latest stable versions. You can select one extension by
-package name or registry ID and optionally give an exact published version.
+package name or registry ID and optionally give an exact published version. Use a comma-separated list to select multiple packages.
 The workflow installs the published wheel, pins the host libraries and runs
 its GitHub release tag's offline Python tests. Use the individual passing job
 URL to record compatibility for that exact extension version.
