@@ -16,7 +16,7 @@
   },
   "compatibility": {
     "0.1.1": {
-      "tested_hosts": [
+      "verified_hosts": [
         {
           "version": "2.2.0",
           "ci_url": "https://github.com/deer-flow/deerflow-extension-report-sections/actions/runs/48215023321"

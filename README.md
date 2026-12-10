@@ -41,7 +41,7 @@ PyPI releases are fetched during the build. The recommended release excludes
 prereleases and yanked files. Python and extension API requirements come from
 PyPI metadata. Add optional `compatibility` keyed by the published extension version.
 Use `requires_deerflow` for a maintainer-declared version range such as `>=2.1.0`.
-Use `tested_hosts` for released DeerFlow versions such as `2.2.0`, with a passing
+Use `verified_hosts` for released DeerFlow versions such as `2.2.0`, with a passing
 CI run URL for each. Tests against unreleased commits do not establish release
 compatibility. A test against one release does not establish a version range.
 Compatibility records only apply to the matching published version.

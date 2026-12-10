@@ -78,12 +78,12 @@ def validate(entry, directory):
             Version(version)
             if "requires_deerflow" in compatibility:
                 SpecifierSet(nonempty(compatibility["requires_deerflow"], "DeerFlow version range"))
-            for host in compatibility.get("tested_hosts", []):
+            for host in compatibility.get("verified_hosts", []):
                 host_version = host["version"]
                 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", host_version):
                     raise ValueError("expected a published DeerFlow version (for example 2.2.0)")
                 if not host["ci_url"].startswith(entry["repository_url"].rstrip("/") + "/actions/runs/"):
-                    raise ValueError("tested host evidence must link to the extension's CI run")
+                    raise ValueError("verified host evidence must link to the extension's CI run")
     elif kind == "skill_pack":
         if not re.fullmatch(r"[0-9a-f]{40}", distribution["ref"]):
             raise ValueError("Git Skill sources require a full commit SHA")

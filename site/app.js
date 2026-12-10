@@ -44,9 +44,18 @@ function supportBadge(entry) {
 
 function compatibilityLabel(compatibility) {
   if (compatibility?.requires_deerflow) return `DeerFlow ${compatibility.requires_deerflow}`;
-  const first = compatibility?.tested_hosts?.[0];
-  if (first) return `DeerFlow ${first.version} · ${locale === "zh-CN" ? "已验证" : "tested"}`;
+  const first = compatibility?.verified_hosts?.[0];
+  if (first) return `DeerFlow ${first.version}`;
   return locale === "zh-CN" ? "DeerFlow 发布版本待验证" : "DeerFlow release compatibility unverified";
+}
+
+function verifiedIcon() {
+  const icon = element("span", "✓", "verified-icon");
+  const label = locale === "zh-CN" ? "兼容性已验证" : "Compatibility verified";
+  icon.title = label;
+  icon.setAttribute("role", "img");
+  icon.setAttribute("aria-label", label);
+  return icon;
 }
 
 function entryURL(entry) {
@@ -75,7 +84,11 @@ function render() {
     const release = entry.latest_stable_release;
     if (release) {
       const compatibility = compatibilityLabel(release.compatibility);
-      button.append(element("span", [`v${release.version}`, compatibility].filter(Boolean).join(" · "), "version"));
+      const version = element("span", [`v${release.version}`, compatibility].filter(Boolean).join(" · "), "version");
+      if (!release.compatibility?.requires_deerflow && release.compatibility?.verified_hosts?.length) {
+        version.append(verifiedIcon());
+      }
+      button.append(version);
     }
     button.addEventListener("click", event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -113,12 +126,12 @@ function showDetail(entry) {
     if (compatibility?.requires_deerflow) {
       details.append(element("p", `Declared DeerFlow compatibility: ${compatibility.requires_deerflow}`));
     }
-    for (const host of compatibility?.tested_hosts ?? []) {
-      const paragraph = element("p", `Tested with DeerFlow ${host.version} · `);
-      paragraph.append(link("CI result ↗", host.ci_url));
+    for (const host of compatibility?.verified_hosts ?? []) {
+      const paragraph = element("p", `DeerFlow ${host.version}`);
+      paragraph.append(verifiedIcon(), document.createTextNode(" · "), link("CI result ↗", host.ci_url));
       details.append(paragraph);
     }
-    if (!compatibility?.requires_deerflow && !compatibility?.tested_hosts?.length) {
+    if (!compatibility?.requires_deerflow && !compatibility?.verified_hosts?.length) {
       details.append(element("p", compatibilityLabel(compatibility)));
     }
     if (release.requires_extension_api) details.append(element("p", `Extension API ${release.requires_extension_api}`));
