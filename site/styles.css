@@ -54,3 +54,5 @@ pre { padding: 12px; border-radius: 8px; background: var(--highlight); white-spa
 
 .badges { display: flex; flex-wrap: wrap; gap: 5px; }
 .support-chip { background: #edf1e7; color: #38473a; }
+
+.verified-icon { display: inline-grid; place-items: center; width: 1.15em; height: 1.15em; margin-inline-start: .4em; border-radius: 50%; background: #d9ead5; color: #15442c; font: 800 .9em/1 system-ui, sans-serif; vertical-align: .02em; }
