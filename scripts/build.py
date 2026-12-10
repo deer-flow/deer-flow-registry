@@ -82,8 +82,13 @@ def validate(entry, directory):
                 host_version = host["version"]
                 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", host_version):
                     raise ValueError("expected a published DeerFlow version (for example 2.2.0)")
-                if not host["ci_url"].startswith(entry["repository_url"].rstrip("/") + "/actions/runs/"):
-                    raise ValueError("verified host evidence must link to the extension's CI run")
+                ci_url = https_url(host["ci_url"])
+                extension_runs = entry["repository_url"].rstrip("/") + "/actions/runs/"
+                registry_job = re.fullmatch(
+                    r"https://github\.com/deer-flow/deer-flow-registry/actions/runs/[0-9]+/job/[0-9]+", ci_url
+                )
+                if not ci_url.startswith(extension_runs) and not registry_job:
+                    raise ValueError("verified host evidence must link to extension CI or a registry compatibility job")
     elif kind == "skill_pack":
         if not re.fullmatch(r"[0-9a-f]{40}", distribution["ref"]):
             raise ValueError("Git Skill sources require a full commit SHA")

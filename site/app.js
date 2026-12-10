@@ -46,7 +46,7 @@ function compatibilityLabel(compatibility) {
   if (compatibility?.requires_deerflow) return `DeerFlow ${compatibility.requires_deerflow}`;
   const first = compatibility?.verified_hosts?.[0];
   if (first) return `DeerFlow ${first.version}`;
-  return locale === "zh-CN" ? "DeerFlow 发布版本待验证" : "DeerFlow release compatibility unverified";
+  return null;
 }
 
 function verifiedIcon() {
@@ -130,9 +130,6 @@ function showDetail(entry) {
       const paragraph = element("p", `DeerFlow ${host.version}`);
       paragraph.append(verifiedIcon(), document.createTextNode(" · "), link("CI result ↗", host.ci_url));
       details.append(paragraph);
-    }
-    if (!compatibility?.requires_deerflow && !compatibility?.verified_hosts?.length) {
-      details.append(element("p", compatibilityLabel(compatibility)));
     }
     if (release.requires_extension_api) details.append(element("p", `Extension API ${release.requires_extension_api}`));
     details.append(element("p", "From the root of your DeerFlow checkout:"));
