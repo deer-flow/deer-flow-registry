@@ -1,0 +1,17 @@
+{
+  "id": "kurrent-io/deerflow-extension-kurrentdb",
+  "kind": "extension",
+  "category": "other",
+  "repository_url": "https://github.com/kurrent-io/deerflow-extension-kurrentdb",
+  "documentation": {
+    "manifest_path": "deerflow_extension_kurrentdb/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-kurrentdb"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/kurrent-io/deerflow-extension-kurrentdb/issues"
+  }
+}
