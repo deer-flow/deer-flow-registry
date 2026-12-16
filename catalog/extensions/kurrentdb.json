@@ -12,6 +12,22 @@
   },
   "support": {
     "level": "community-listed",
-    "issue_url": "https://github.com/kurrent-io/deerflow-extension-kurrentdb/issues"
+    "issue_url": "https://github.com/kurrent-io/deerflow-extension-kurrentdb/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "realtonyyoung"
+      }
+    ]
+  },
+  "compatibility": {
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/49606749200/job/153144349888"
+        }
+      ]
+    }
   }
 }
