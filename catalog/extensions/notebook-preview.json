@@ -1,0 +1,23 @@
+{
+  "id": "deer-flow/deerflow-extension-notebook-preview",
+  "kind": "extension",
+  "category": "workspace",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-notebook-preview",
+  "documentation": {
+    "manifest_path": "deerflow_extension_notebook_preview/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-notebook-preview"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-notebook-preview/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "jabrailkhalil"
+      }
+    ]
+  }
+}
