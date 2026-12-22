@@ -1,0 +1,42 @@
+.insight-heading { padding: 48px 0 20px; }
+.insight-heading h1 { font-size: clamp(2.7rem, 6vw, 4.5rem); }
+.insight-heading p { color: var(--muted); max-width: 740px; line-height: 1.55; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0 20px; }
+.metrics > div, .insight-panel { background: var(--card); border: 1px solid var(--line); border-radius: 13px; padding: 18px; }
+.metrics span, .package-metrics span { display: block; color: var(--muted); font-size: .9rem; }
+.metrics strong { display: block; font-size: clamp(1.55rem, 3.2vw, 2.5rem); font-variant-numeric: tabular-nums; color: var(--accent); letter-spacing: -.04em; }
+.metrics small { color: var(--muted); }
+.insight-panel { min-width: 0; margin-bottom: 18px; }
+.insight-panel h2, .insight-method h2 { font-size: 1.2rem; margin: 0; overflow-wrap: anywhere; }
+.insight-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.insight-toolbar h2 { flex: 1 1 100%; }
+.insight-toolbar select { max-width: 100%; font: inherit; font-size: .85rem; border: 1px solid var(--line); border-radius: 8px; padding: 9px; color: var(--ink); background: var(--card); }
+.insight-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.insight-chart { display: block; width: 100%; height: auto; min-height: 160px; }
+.insight-chart text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.insight-chart .tick { stroke: var(--line); }
+.insight-chart .area { fill: var(--highlight); }
+.insight-chart .curve { stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; fill: none; }
+.insight-chart .sample { stroke: var(--accent); fill: var(--card); cursor: crosshair; }
+.insight-chart .sample:focus, .insight-chart .sample:hover { fill: #bc7433; stroke: #bc7433; }
+.chart-readout { padding: 8px 12px; border-radius: 8px; background: var(--highlight); color: var(--accent); min-height: 2.5rem; font-variant-numeric: tabular-nums; margin: 8px 0; font-size: .9rem; }
+.insight-table { overflow-x: auto; }
+.insight-table table { width: 100%; border-collapse: collapse; font-size: .87rem; font-variant-numeric: tabular-nums; }
+.insight-table th, .insight-table td { padding: 10px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+.insight-table th:first-child, .insight-table td:first-child { text-align: left; }
+.insight-table th { color: var(--muted); font-weight: 600; }
+.insight-table td:not(:first-child) { white-space: nowrap; }
+.insight-table button { padding: 0; border: none; background: transparent; color: var(--accent); font-weight: 650; font-size: .85rem; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.insight-table tr.selected { background: var(--highlight); }
+.insight-table small { display: block; font-size: .75rem; color: var(--muted); }
+.insight-bar { width: min(58px, 100%); margin-left: auto; margin-top: 4px; height: 5px; background: var(--line); border-radius: 3px; }
+.insight-bar span { height: 100%; background: var(--accent); border-radius: inherit; display: block; }
+.package-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 12px 0; }
+.package-metrics > div { background: var(--highlight); border-radius: 9px; padding: 10px; }
+.package-metrics strong { display: block; font-size: 1.4rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.daily-table { max-height: 260px; overflow: auto; }
+.daily-table thead { position: sticky; top: 0; background: var(--card); }
+.insight-method { padding-block: 20px 44px; color: var(--muted); line-height: 1.55; font-size: .9rem; }
+[hidden] { display: none !important; }
+@media (max-width: 800px) { .insight-grid { grid-template-columns: 1fr; } .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .insight-panel, .metrics > div { padding: 12px; } .insight-chart text { font-size: 14px; } .insight-table th, .insight-table td { padding-inline: 4px; } .insight-heading { padding-top: 28px; } }

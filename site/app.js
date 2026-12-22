@@ -29,6 +29,7 @@ function applyLanguage() {
   document.documentElement.lang = locale;
   document.title = t("DeerFlow Marketplace", "DeerFlow 扩展市场");
   document.querySelector(".brand-name").textContent = document.title;
+  document.querySelector(".insights-link").textContent = t("Insights", "下载趋势");
   document.querySelector(".repo").textContent = t("GitHub repository ↗", "GitHub 仓库 ↗");
   document.querySelector(".languages").setAttribute("aria-label", t("Language", "语言"));
   for (const button of languages) {

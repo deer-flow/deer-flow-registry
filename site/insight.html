@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore DeerFlow extension downloads and trends across PyPI releases.">
+  <title>DeerFlow Marketplace Insights</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./insight.css">
+  <script type="module" src="./insight.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap nav">
+      <a class="brand" href="./"><span class="brand-mark">D</span> <span data-copy="marketplace">DeerFlow Marketplace</span></a>
+      <a href="./" data-copy="catalog">Catalog</a>
+      <a class="repo" href="https://github.com/deer-flow/deer-flow-registry" data-copy="repository">GitHub repository</a>
+      <div class="languages" role="group" aria-label="Language">
+        <button type="button" lang="zh-CN" data-locale="zh-CN">中文</button>
+        <button type="button" lang="en-US" data-locale="en-US">English</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap insights">
+    <section class="insight-heading">
+      <h1 data-copy="title">Extension insights</h1>
+      <p data-copy="intro">Follow published extension downloads over time, from the ecosystem to an individual package.</p>
+      <p id="status" class="summary" role="status">Loading download statistics…</p>
+    </section>
+    <div id="dashboard" hidden>
+      <section class="metrics" aria-label="Summary">
+        <div><span data-copy="coverage">Packages with data</span><strong id="coverage"></strong></div>
+        <div><span data-copy="history">Downloads · available history</span><strong id="total"></strong><small id="historyDates"></small></div>
+        <div><span data-copy="week">Last 7 days</span><strong id="week"></strong></div>
+        <div><span data-copy="month">Last 30 days</span><strong id="month"></strong></div>
+      </section>
+      <section class="insight-panel">
+        <div class="insight-toolbar">
+          <h2 data-copy="trend">Ecosystem trend</h2>
+          <div class="filters" role="group" aria-label="Time range">
+            <button type="button" data-range="7" data-copy="week">Last 7 days</button>
+            <button type="button" data-range="30" data-copy="month">Last 30 days</button>
+            <button type="button" data-range="180" data-copy="historyRange">Available history</button>
+          </div>
+          <div class="filters" role="group" aria-label="Chart mode">
+            <button type="button" data-mode="daily" data-copy="daily">Daily</button>
+            <button type="button" data-mode="cumulative" data-copy="cumulative">Cumulative</button>
+          </div>
+        </div>
+        <svg id="overviewChart" class="insight-chart" role="img" aria-label="Ecosystem trend"></svg>
+        <p id="overviewReadout" class="chart-readout" aria-live="polite"></p>
+        <p id="peak" class="summary"></p>
+      </section>
+      <div class="insight-grid">
+        <section class="insight-panel">
+          <div class="insight-toolbar">
+            <h2 data-copy="ranking">Package downloads</h2>
+            <label class="search"><span class="sr-only" data-copy="search">Search packages</span><input id="search" type="search" placeholder="Search packages"></label>
+            <label><span class="sr-only" data-copy="sort">Sort by</span><select id="sort">
+              <option value="total" data-copy="history">Downloads · available history</option>
+              <option value="week" data-copy="week">Last 7 days</option>
+              <option value="month" data-copy="month">Last 30 days</option>
+              <option value="name" data-copy="name">Package name</option>
+            </select></label>
+          </div>
+          <div class="insight-table"><table>
+            <thead><tr><th data-copy="name">Package name</th><th data-copy="total">Total</th><th data-copy="seven">7 days</th><th data-copy="thirty">30 days</th></tr></thead>
+            <tbody id="ranking"></tbody>
+          </table></div>
+          <p id="matches" class="summary" role="status"></p>
+        </section>
+        <section class="insight-panel" id="packageDetail">
+          <h2 id="packageTitle"></h2>
+          <p id="packageStatus" class="summary"></p>
+          <div id="packageData" hidden>
+            <div class="package-metrics"><div><span data-copy="total">Total</span><strong id="packageTotal"></strong></div><div><span data-copy="seven">7 days</span><strong id="packageWeek"></strong></div><div><span data-copy="thirty">30 days</span><strong id="packageMonth"></strong></div></div>
+            <svg class="insight-chart" id="packageChart" role="img" aria-label="Package trend"></svg>
+            <p id="packageReadout" class="chart-readout" aria-live="polite"></p>
+            <div class="insight-table daily-table"><table>
+              <thead><tr><th data-copy="date">Date (UTC)</th><th data-copy="daily">Daily</th><th data-copy="cumulative">Cumulative</th></tr></thead>
+              <tbody id="packageDays"></tbody>
+            </table></div>
+          </div>
+          <p class="detail-links"><a id="pypiLink" href="#" hidden>PyPI</a><a id="statsLink" href="#" hidden>PyPIStats</a></p>
+        </section>
+      </div>
+    </div>
+    <section class="insight-method">
+      <h2 data-copy="method">About these statistics</h2>
+      <p data-copy="methodCopy">The rolling history covers up to 180 completed UTC days, not lifetime downloads. Counts exclude known mirrors but include CI, automated tests and repeated installations. They do not represent unique users. Missing download rows within the observed window count as zero; unavailable package responses do not. Partial totals omit unavailable packages.</p>
+      <p data-copy="scope">Coverage includes catalogued PyPI extensions and a small, explicitly curated list of verified releases awaiting registration. It excludes Skill packs and MCP servers. Data is refreshed by the marketplace's scheduled Pages deployment.</p>
+      <a href="https://pypistats.org/api/">PyPIStats API</a> · <a href="./download-insights.json" data-copy="json">Download snapshot (JSON)</a>
+    </section>
+  </main>
+</body>
+</html>
