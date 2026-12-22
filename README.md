@@ -124,3 +124,25 @@ freshness and `run_id` for provenance. A failed job alone does not establish a h
 
 For a local preview, run `GITHUB_REPOSITORY=deer-flow/deer-flow-registry python scripts/publish_status.py`
 after building the catalog. The footer link is hidden without a report.
+
+### Extension download insights
+
+The marketplace's [Insights page](https://deer-flow.github.io/deer-flow-registry/insight.html)
+shows rolling download history (up to 180 completed UTC days), daily and
+cumulative trends, package rankings, and individual extension details. The
+existing Pages workflow refreshes `download-insights.json` on main, including
+its scheduled 03:24 UTC deployment. No additional scheduled job, permissions,
+or API key is needed.
+
+Data comes from the public PyPIStats API and excludes known mirrors. CI and
+repeat downloads are included; counts are not unique users. The current catalog is
+the sole source of package names: all entries with extension kind and PyPI
+distribution are included and deduplicated at build time. New entries and
+removals automatically change the collection scope. Skill packs, MCP servers
+and unlisted packages are excluded. Individual data failures are
+reported as unavailable or without data, never as zero, and do not block
+marketplace publication. Partial totals omit unavailable packages.
+
+For local preview, first build the marketplace, then run
+`python scripts/publish_insights.py` and serve `dist` as described above.
+The latest observed UTC date and snapshot generation date are shown on the page.
