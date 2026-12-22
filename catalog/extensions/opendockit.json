@@ -1,0 +1,33 @@
+{
+  "id": "deer-flow/deerflow-extension-opendockit",
+  "kind": "extension",
+  "category": "workspace",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-opendockit",
+  "name": "OpenDocKit document conversion",
+  "summary": "Converts uploads that DeerFlow does not read itself to Markdown with OpenDocKit: legacy Word and PowerPoint, Hangul (HWP, HWPX), OpenDocument, RTF and mail.",
+  "docs_url": "https://github.com/deer-flow/deerflow-extension-opendockit#readme",
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-opendockit"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-opendockit/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "hyeonsang010716"
+      }
+    ]
+  },
+  "compatibility": {
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/50979124177/job/157393404610"
+        }
+      ]
+    }
+  }
+}
