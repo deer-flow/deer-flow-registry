@@ -19,5 +19,15 @@
         "login": "hyeonsang010716"
       }
     ]
+  },
+  "compatibility": {
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/50979124177/job/157393404610"
+        }
+      ]
+    }
   }
 }
