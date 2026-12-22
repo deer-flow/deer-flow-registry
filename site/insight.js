@@ -30,7 +30,7 @@ const copy = {
   date: ["Date (UTC)", "日期（UTC）"],
   method: ["About these statistics", "统计说明"],
   methodCopy: ["The rolling history covers up to 180 completed UTC days, not lifetime downloads. Counts exclude known mirrors but include CI, automated tests and repeated installations. They do not represent unique users. Missing download rows within the observed window count as zero; unavailable package responses do not. Partial totals omit unavailable packages.", "滚动统计最多涵盖180个完整UTC日，并非历史总下载量。数据排除已知镜像，但含CI、自动化测试和重复安装，不代表唯一用户。观测窗口内缺少的逐日记录记作0；查询失败不计为0，部分合计排除不可用的扩展。"],
-  scope: ["Coverage includes catalogued PyPI extensions and a small, explicitly curated list of verified releases awaiting registration. It excludes Skill packs and MCP servers. Data is refreshed by the marketplace's scheduled Pages deployment.", "覆盖已收录的PyPI扩展和少量已核实、等待收录的发布包，不含技能包与MCP服务器。数据随市场的定时Pages部署更新。"],
+  scope: ["Coverage is derived exclusively from the current Registry catalog: all entries with extension kind and PyPI distribution. Skill packs, MCP servers and unlisted packages are excluded. Data is refreshed by the marketplace's scheduled Pages deployment.", "覆盖范围完全来自当前 Registry 目录：所有以 PyPI 为分发渠道的扩展条目。不含技能包、MCP 服务器和未收录的包。数据随市场的定时 Pages 部署更新。"],
   json: ["Download snapshot (JSON)", "数据快照（JSON）"],
 };
 const t = (en, zh) => locale === "zh-CN" ? zh : en;
@@ -162,7 +162,7 @@ function renderRanking() {
     button.type="button";
     button.setAttribute("aria-pressed",String(p.package===selected));
     button.addEventListener("click",()=>{selected=p.package;renderRanking();renderDetail();if(window.innerWidth<=800)$("packageDetail").scrollIntoView({block:"start"});});
-    td.append(button,node("small",p.listed?t("Catalogued", "已收录"):t("Awaiting listing", "待收录")));
+    td.append(button);
     if(!available(p))td.append(node("small",p.status==="no_data"?t("No download records","暂无下载记录"):t("Unavailable","查询失败")));
     tr.append(td);
     for(const key of ["total","week","month"]){
@@ -183,7 +183,7 @@ function renderDetail() {
   const encoded=encodeURIComponent(p.package);
   $("pypiLink").href="https://pypi.org/project/"+encoded+"/";
   $("statsLink").href="https://pypistats.org/packages/"+encoded;
-  $("packageStatus").textContent=(p.listed?t("Catalogued", "已收录"):t("Awaiting listing", "待收录"))+
+  $("packageStatus").textContent=t("Catalogued", "已收录")+
     (p.version?" · v"+p.version:"")+" · "+(available(p)?t("Download records available", "下载记录可用"):p.status==="no_data"?t("No download records", "暂无下载记录"):t("Statistics unavailable", "统计查询失败"));
   if(!available(p))return;
   for(const [id,key] of [["packageTotal","total"],["packageWeek","week"],["packageMonth","month"]])$(""+id).textContent=fmt(p[key]);

@@ -135,11 +135,11 @@ its scheduled 03:24 UTC deployment. No additional scheduled job, permissions,
 or API key is needed.
 
 Data comes from the public PyPIStats API and excludes known mirrors. CI and
-repeat downloads are included; counts are not unique users. All catalogued
-PyPI extensions are discovered automatically. A small curated list in
-`scripts/publish_insights.py` includes independently verified published
-extensions awaiting registration; catalog records take precedence.
-Skill packs and MCP servers are excluded. Individual data failures are
+repeat downloads are included; counts are not unique users. The current catalog is
+the sole source of package names: all entries with extension kind and PyPI
+distribution are included and deduplicated at build time. New entries and
+removals automatically change the collection scope. Skill packs, MCP servers
+and unlisted packages are excluded. Individual data failures are
 reported as unavailable or without data, never as zero, and do not block
 marketplace publication. Partial totals omit unavailable packages.
 

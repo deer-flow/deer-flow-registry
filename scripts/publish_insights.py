@@ -10,13 +10,6 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 HISTORY_DAYS = 180
-# Public PyPI releases independently verified before marketplace registration.
-# Listed catalog packages always take precedence; no arbitrary prefix discovery.
-EXTRA_PACKAGES = {
-    "deerflow-extension-anysearch",
-    "deerflow-extension-notebook-preview",
-    "deerflow-extension-skill-review",
-}
 PACKAGE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
@@ -55,11 +48,11 @@ def normalize(payload, package, today):
 
 
 def collect(entries, fetch=fetch_downloads, *, today=None, pause=None):
-    """Collect catalog packages and a small curated set of pre-listing releases."""
+    """Collect distinct PyPI extension package names from the current catalog."""
     now = datetime.now(timezone.utc)
     today = today or now.date()
     pause = pause if pause is not None else lambda: time.sleep(0.8)
-    packages = {name: {"package": name, "listed": False} for name in EXTRA_PACKAGES}
+    packages = {}
     for entry in entries:
         distribution = entry.get("distribution", {})
         if entry.get("kind") != "extension" or distribution.get("type") != "pypi":
@@ -68,7 +61,7 @@ def collect(entries, fetch=fetch_downloads, *, today=None, pause=None):
         if not isinstance(name, str) or not PACKAGE.fullmatch(name):
             raise ValueError("invalid catalog package name")
         packages[name] = {
-            "package": name, "listed": True,
+            "package": name,
             "version": (entry.get("latest_stable_release") or {}).get("version"),
         }
     output = []
