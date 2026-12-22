@@ -1,0 +1,24 @@
+{
+  "id": "youdotcom-oss/mcp",
+  "kind": "mcp",
+  "category": "other",
+  "repository_url": "https://github.com/youdotcom-oss/mcp",
+  "name": "You.com MCP server",
+  "summary": "Hosted You.com MCP server for web search, page extraction and discovery. The keyless free endpoint https://api.you.com/mcp/free exposes you-search, you-extract and you-discover. The authenticated endpoint https://api.you.com/mcp accepts a You.com API key.",
+  "docs_url": "https://github.com/youdotcom-oss/mcp#readme",
+  "distribution": {
+    "type": "mcp-registry",
+    "server_id": "io.github.youdotcom-oss/mcp",
+    "version": "4.3.0"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/youdotcom-oss/mcp/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "brainsparker"
+      }
+    ]
+  }
+}
