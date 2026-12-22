@@ -137,6 +137,11 @@ def read_entries():
 
 def fetch_json(url, accept="application/json"):
     request = Request(url, headers={"Accept": accept, "User-Agent": "deer-flow-registry/1"})
+    endpoint = urlsplit(url)
+    token = os.environ.get("GH_TOKEN")
+    if token and endpoint.scheme == "https" and endpoint.netloc == "api.github.com":
+        # Do not forward credentials to redirect targets or other metadata hosts.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urlopen(request, timeout=25) as response:
         return json.load(response)
 

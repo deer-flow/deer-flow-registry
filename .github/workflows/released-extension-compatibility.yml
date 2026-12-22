@@ -46,6 +46,7 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HOST_VERSION: ${{ inputs.host_version }}
           HOST_COMMIT: ${{ inputs.host_commit }}
