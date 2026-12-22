@@ -4,6 +4,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -14,6 +15,8 @@ from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 from packaging.utils import canonicalize_name, parse_sdist_filename, parse_wheel_filename
+
+import publish_insights
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = {
@@ -134,6 +137,11 @@ def read_entries():
 
 def fetch_json(url, accept="application/json"):
     request = Request(url, headers={"Accept": accept, "User-Agent": "deer-flow-registry/1"})
+    endpoint = urlsplit(url)
+    token = os.environ.get("GH_TOKEN")
+    if token and endpoint.scheme == "https" and endpoint.netloc == "api.github.com":
+        # Do not forward credentials to redirect targets or other metadata hosts.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urlopen(request, timeout=25) as response:
         return json.load(response)
 
@@ -227,6 +235,8 @@ def main():
     catalog = {"schema_version": 1, "generated_at": datetime.now(timezone.utc).isoformat(), "entries": entries}
     (output / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Built {len(entries)} entries into {output.name}/catalog.json.")
+    if publish_insights.should_publish(os.environ):
+        publish_insights.publish(entries, output)
 
 
 if __name__ == "__main__":
