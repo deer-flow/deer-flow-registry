@@ -1,7 +1,9 @@
+import io
 import unittest
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
+from urllib.request import HTTPRedirectHandler
 
 import build
 
@@ -65,3 +67,45 @@ class CatalogTests(unittest.TestCase):
                         publish.assert_called_once_with(entries, root / "dist")
                     else:
                         publish.assert_not_called()
+
+
+class FetchJsonTests(unittest.TestCase):
+    def request(self, url, env, accept="application/json"):
+        with patch.dict(build.os.environ, env, clear=True), patch.object(
+            build, "urlopen", return_value=io.BytesIO(b'{"ok": true}')
+        ) as fetch:
+            self.assertEqual(build.fetch_json(url, accept), {"ok": True})
+            return fetch.call_args.args[0]
+
+    def test_github_api_uses_step_token(self):
+        request = self.request(
+            "https://api.github.com/repos/bytedance/deer-flow/releases/latest",
+            {"GH_TOKEN": "test-token"},
+        )
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+
+    def test_token_is_not_sent_to_other_hosts_or_http(self):
+        for url in (
+            "https://pypi.org/pypi/demo/json",
+            "https://raw.githubusercontent.com/owner/demo/main/manifest.json",
+            "https://api.github.com.example.org/",
+            "https://api.github.com@example.org/",
+            "http://api.github.com/repos/owner/demo",
+        ):
+            with self.subTest(url=url):
+                request = self.request(url, {"GH_TOKEN": "test-token"})
+                self.assertIsNone(request.get_header("Authorization"))
+
+    def test_without_token_preserves_anonymous_requests(self):
+        request = self.request("https://api.github.com/repos/owner/demo", {})
+        self.assertIsNone(request.get_header("Authorization"))
+
+    def test_redirect_does_not_forward_token(self):
+        request = self.request(
+            "https://api.github.com/repos/owner/demo", {"GH_TOKEN": "test-token"}
+        )
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+        redirected = HTTPRedirectHandler().redirect_request(
+            request, None, 302, "Found", {}, "https://example.org/"
+        )
+        self.assertIsNone(redirected.get_header("Authorization"))
