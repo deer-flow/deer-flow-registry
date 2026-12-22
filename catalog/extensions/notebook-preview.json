@@ -19,5 +19,15 @@
         "login": "jabrailkhalil"
       }
     ]
+  },
+  "compatibility": {
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deerflow-extension-notebook-preview/actions/runs/51085525467/job/157741594388"
+        }
+      ]
+    }
   }
 }
