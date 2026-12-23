@@ -1,4 +1,5 @@
 import io
+from contextlib import redirect_stderr
 import unittest
 from unittest.mock import patch
 
@@ -71,3 +72,11 @@ class RegisteredWheelTests(unittest.TestCase):
         release = {"info": {"version": "0.1.1"}, "urls": [{"packagetype": "bdist_wheel", "yanked": True}]}
         with patch.object(plan, "fetch_json", return_value=release), self.assertRaisesRegex(ValueError, "no non-yanked wheel"):
             plan.matrix_entry(self.entry, "0.1.1")
+
+    def test_monitor_warns_when_registered_verified_wheel_unavailable(self):
+        release = {"info": {"version": "0.1.0"}, "urls": [{"packagetype": "bdist_wheel", "yanked": True}]}
+        stderr = io.StringIO()
+        with patch.object(plan, "fetch_json", return_value=release), redirect_stderr(stderr):
+            self.assertIsNone(plan.matrix_entry(self.entry, ""))
+        self.assertIn("demo", stderr.getvalue())
+        self.assertIn("not tested", stderr.getvalue())

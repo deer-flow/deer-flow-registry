@@ -127,7 +127,10 @@ runs daily at 01:37 UTC. Use **Run workflow** on main with all fields blank
 to run the same full check on demand. Each run resolves the latest verified registered version with a non-yanked
 PyPI wheel for each extension and tests it against the latest formal DeerFlow
 release and the current main commit. Entries without a verified release are
-not yet Marketplace recommendations and are tested through registration PRs. Identical host commits run once.
+not yet Marketplace recommendations and are tested through registration PRs. If all verified wheels
+are missing or yanked, the planner logs that the entry is not tested and
+omits it from the monitor matrix. An omitted version is not a passing
+compatibility result. Identical host commits run once.
 The tests come from the extension's matching release tag.
 
 Open the run summary for individual job links. The verdict job uploads

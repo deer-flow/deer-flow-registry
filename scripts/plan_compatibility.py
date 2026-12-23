@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 import subprocess
+import sys
 import tomllib
 from urllib.parse import urlsplit
 from urllib.request import urlopen
@@ -39,9 +40,12 @@ def matrix_entry(entry, requested_version):
             raise ValueError(f"{package}=={version}: no non-yanked wheel available")
     else:
         # Daily monitoring follows the version recommended by the marketplace.
-        version = next((version for version in registered_versions(entry, verified_only=True)
+        versions = registered_versions(entry, verified_only=True)
+        version = next((version for version in versions
                         if published_release(package, version, fetch=fetch_json) is not None), None)
         if version is None:
+            if versions:
+                print(f"Skipping {package}: no registered verified version has a non-yanked wheel (not tested)", file=sys.stderr)
             return None
     return {
         "package": package,
