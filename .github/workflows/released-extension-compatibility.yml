@@ -20,7 +20,7 @@ on:
         type: string
         required: false
       package_version:
-        description: PyPI version (empty uses latest stable; requires extension)
+        description: PyPI version (empty uses latest verified registered version; requires extension)
         type: string
         required: false
 
@@ -183,13 +183,13 @@ jobs:
                 row.host_ref.slice(0, 12), row.required ? 'yes' : 'no',
                 ci_url ? '<a href="' + ci_url + '">' + status + '</a>' : status])
               if (status === 'passed') {
-                passed.add(row.repository)
+                passed.add(row.package + "==" + row.version)
               } else if (row.required) {
                 core.setFailed('Claimed compatibility failed for ' + name)
               }
             }
             for (const row of expected) {
-              if (!passed.has(row.repository)) core.setFailed('No verified host for ' + row.package)
+              if (!passed.has(row.package + '==' + row.version)) core.setFailed('No verified host for ' + row.package + '==' + row.version)
             }
             const count = results.filter(row => row.status === 'passed').length
             await summary.addRaw(count + ' of ' + results.length + ' combinations passed.').addTable(table).write()

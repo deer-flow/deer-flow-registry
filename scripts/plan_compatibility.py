@@ -6,13 +6,13 @@ import json
 import re
 import subprocess
 import tomllib
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-from build import ROOT, fetch_json, read_entries, stable_release
+from build import ROOT, fetch_json, read_entries, registered_versions, published_release
 
 
 def select_entries(entries, selector):
@@ -33,15 +33,16 @@ def matrix_entry(entry, requested_version):
     url = urlsplit(entry["repository_url"])
     if url.netloc != "github.com" or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", url.path.strip("/")):
         raise ValueError(f"{package}: compatibility CI requires a GitHub source repository")
-    version = requested_version or stable_release(fetch_json(
-        f"https://pypi.org/simple/{quote(package)}/",
-        "application/vnd.pypi.simple.v1+json",
-    ))
-    if not version:
-        raise ValueError(f"{package}: no stable published version")
-    release = fetch_json(f"https://pypi.org/pypi/{quote(package)}/{quote(version)}/json")
-    if not any(file["packagetype"] == "bdist_wheel" and not file["yanked"] for file in release["urls"]):
-        raise ValueError(f"{package}=={version}: no non-yanked wheel available")
+    if requested_version:
+        version = requested_version
+        if published_release(package, version, fetch=fetch_json) is None:
+            raise ValueError(f"{package}=={version}: no non-yanked wheel available")
+    else:
+        # Daily monitoring follows the version recommended by the marketplace.
+        version = next((version for version in registered_versions(entry, verified_only=True)
+                        if published_release(package, version, fetch=fetch_json) is not None), None)
+        if version is None:
+            return None
     return {
         "package": package,
         "version": version,
@@ -75,15 +76,37 @@ def discover_hosts(*, monitor=False):
     return hosts
 
 
-def changed_ids(base):
+def versions_changed(previous, entry):
+    old_records = previous.get("compatibility", {})
+    versions = registered_versions(entry)
+    # A new or modified version record needs its own job; unrelated metadata
+    # edits still confirm the newest registered version.
+    return [version for version in versions if entry["compatibility"][version] != old_records.get(version)] or versions[:1]
+
+
+def changed_versions(base):
     paths = subprocess.check_output(
         ["git", "diff", "--no-renames", "--diff-filter=AM", "--name-only", "-z",
          base, "HEAD", "--", "catalog/extensions/*.json"], cwd=ROOT, text=True,
     )
-    return {
-        json.loads((ROOT / path).read_text())["id"]
-        for path in paths.split("\0") if path
-    }
+    changes = {}
+    for path in paths.split("\0"):
+        if not path:
+            continue
+        entry = json.loads((ROOT / path).read_text())
+        previous = subprocess.run(["git", "show", f"{base}:{path}"], cwd=ROOT,
+                                  capture_output=True, text=True)
+        if previous.returncode != 0:
+            # Only an added file may lack a record at the base commit.
+            exists = subprocess.run(["git", "ls-tree", base, "--", path], cwd=ROOT,
+                                    check=True, capture_output=True, text=True)
+            if exists.stdout.strip():
+                previous.check_returncode()
+            old = {}
+        else:
+            old = json.loads(previous.stdout)
+        changes[entry["id"]] = versions_changed(old, entry)
+    return changes
 
 
 def main():
@@ -103,8 +126,9 @@ def main():
         parser.error("--version requires exactly one extension")
     requested_version = str(Version(args.version)) if args.version else ""
     entries = read_entries()
+    changed = {}
     if args.base:
-        changed = changed_ids(args.base)
+        changed = changed_versions(args.base)
         entries = [entry for entry in entries if entry["id"] in changed]
         if not entries:
             print("empty=true")
@@ -132,10 +156,14 @@ def main():
         entries = list({entry["id"]: entry for entry in matches}.values())
     else:
         entries = select_entries(entries, "")
+    targets = [(entry, version) for entry in entries
+               for version in (changed[entry["id"]] if args.base else [requested_version])]
     with ThreadPoolExecutor(max_workers=6) as pool:
-        matrix = list(pool.map(lambda entry: matrix_entry(entry, requested_version), entries))
+        matrix = list(pool.map(lambda target: matrix_entry(*target), targets))
     include = []
-    for entry, wheel in zip(entries, matrix, strict=True):
+    for (entry, _), wheel in zip(targets, matrix, strict=True):
+        if wheel is None:
+            continue
         record = entry.get("compatibility", {}).get(wheel["version"], {})
         claimed = {item["version"] for item in record.get("verified_hosts", [])}
         for host in hosts:
@@ -143,7 +171,10 @@ def main():
             if "requires_deerflow" in record:
                 required |= SpecifierSet(record["requires_deerflow"]).contains(host["host_version"], prereleases=True)
             include.append({**wheel, **host, "required": required})
-    print("matrix=" + json.dumps({"include": include}, separators=(",", ":")))
+    if not include:
+        print("empty=true")
+    else:
+        print("matrix=" + json.dumps({"include": include}, separators=(",", ":")))
 
 
 if __name__ == "__main__":

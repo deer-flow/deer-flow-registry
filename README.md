@@ -15,8 +15,8 @@ python -m http.server 8000 --directory dist
 ```
 
 Open http://localhost:8000. Use `python scripts/build.py --validate` to validate
-records without contacting external registries. Builds fetch public PyPI and
-GitHub metadata. The site serves only static assets and does not execute
+records without contacting external registries. Builds fetch metadata for exact
+registered PyPI versions and GitHub manifests; they never discover new extension versions. The site serves only static assets and does not execute
 installers or connect to MCP servers.
 
 ## Contribute an entry
@@ -55,14 +55,37 @@ These fields are generated at build time. Omit them from registry submissions.
 Entries without manifests retain their existing shape. The build rejects duplicate
 namespaces so a client can associate each Gateway result with a single listing.
 
-PyPI releases are fetched during the build. The recommended release excludes
-prereleases and yanked files. Python and extension API requirements come from
-PyPI metadata. Add optional `compatibility` keyed by the published extension version.
-Use `requires_deerflow` for a maintainer-declared version range such as `>=2.1.0`.
-Use `verified_hosts` for released DeerFlow versions such as `2.2.0`, with a passing
-CI run URL for each. Tests against unreleased commits do not establish release
-compatibility. A test against one release does not establish a version range.
-Compatibility records only apply to the matching published extension version. A development host record covers only the specific snapshot in its linked CI job.
+Each extension registers published versions by adding keys to its
+`compatibility` object. A new release is not registered automatically by
+publishing to PyPI. Open a Registry PR to add its exact version (an empty
+object is sufficient to request verification). Preserve older records:
+
+```json
+{
+  "compatibility": {
+    "0.1.0": { "verified_hosts": [{ "version": "2.2.0", "ci_url": "https://github.com/OWNER/REPO/actions/runs/RUN_ID" }] },
+    "0.1.1": {}
+  }
+}
+```
+
+Use `requires_deerflow` for a maintainer-declared version range such as
+`>=2.1.0`; a declaration is not evidence. Use `verified_hosts` for an
+exact tested DeerFlow version with a passing CI result URL. A test against one
+release does not establish a version range. Compatibility records only apply
+to the matching published extension version. A development host record covers
+only the specific snapshot in its linked CI job, not a formal DeerFlow release.
+
+The generated catalog preserves the registered history and adds two summaries:
+`latest_stable_release` is the newest registered non-prerelease with a
+non-yanked PyPI wheel, and `latest_verified_release` is the newest such
+release with recorded verified hosts. Python and extension API requirements
+come from that exact PyPI release's metadata. Both fields can be null.
+The Marketplace lists only extensions with a verified release, displays that
+version (development-only verification is marked), and pins installation to it.
+A newer unregistered or unverified version never displaces the last verified
+recommendation. Missing releases and releases without non-yanked wheels are
+not recommended.
 
 GitHub Actions validates pull requests and publishes the marketplace on pushes
 to `main` and on a daily schedule. Deployments of DeerFlow can consume the same
@@ -72,7 +95,7 @@ versioned catalog format and add instance-local installation state.
 
 In Actions, run **Released extension compatibility** with a formal DeerFlow
 release version, or a development version and its full upstream commit. Leave the extension input blank to test all catalogued PyPI
-extensions at their latest stable versions. You can select one extension by
+extensions at their latest verified registered versions (the Marketplace recommendation). You can select one extension by
 package name or registry ID and optionally give an exact published version. Use a comma-separated list to select multiple packages.
 The workflow installs the published wheel, pins the host libraries and runs
 its GitHub release tag's offline Python tests. Use the individual passing job
@@ -80,9 +103,10 @@ URL to record compatibility for that exact extension version.
 
 ### Automatic compatibility reports
 
-Pull requests test added and modified extension records against the latest
-published DeerFlow release and the current main snapshot when its version
-ends in `-dev`. Discovery pins both commits for the run. Each package needs
+Pull requests test each newly registered or modified version record against the
+latest published DeerFlow release and the current main snapshot when its version
+ends in `-dev`. Metadata-only changes test the newest registered version.
+Discovery pins both commits for the run. Each tested package version needs
 at least one passing host. A failed check on a tested host covered by its
 declared range or verified list also fails the verdict. Deletions need no tests.
 Leave the manual host version blank to use the same discovery.
@@ -100,9 +124,10 @@ The reporting job has no checkout and never executes extension code.
 
 [Released extension compatibility](https://github.com/deer-flow/deer-flow-registry/actions/workflows/released-extension-compatibility.yml)
 runs daily at 01:37 UTC. Use **Run workflow** on main with all fields blank
-to run the same full check on demand. Each run resolves the latest stable
-PyPI wheel for every listed extension and tests it against the latest formal
-DeerFlow release and the current main commit. Identical host commits run once.
+to run the same full check on demand. Each run resolves the latest verified registered version with a non-yanked
+PyPI wheel for each extension and tests it against the latest formal DeerFlow
+release and the current main commit. Entries without a verified release are
+not yet Marketplace recommendations and are tested through registration PRs. Identical host commits run once.
 The tests come from the extension's matching release tag.
 
 Open the run summary for individual job links. The verdict job uploads

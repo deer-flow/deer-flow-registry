@@ -50,8 +50,9 @@ jobs:
               const status = passed ? '✅ Verified' : '❌ Failed'
               lines.push('| ' + [pkg, version, host, '[' + status + '](' + link + ')'].join(' | ') + ' |')
               if (passed) {
-                if (!records.has(pkg)) records.set(pkg, { [version]: { verified_hosts: [] } })
-                records.get(pkg)[version].verified_hosts.push({ version: host, ci_url: link })
+                if (!records.has(pkg)) records.set(pkg, {})
+                const evidence = records.get(pkg)[version] ??= { verified_hosts: [] }
+                evidence.verified_hosts.push({ version: host, ci_url: link })
               }
             }
             if (lines.length === 5) lines.splice(3, 2, 'No integration results were available.')
@@ -80,7 +81,9 @@ jobs:
                   let changed = false
                   entry.compatibility ??= {}
                   for (const [version, evidence] of Object.entries(verified)) {
-                    const release = entry.compatibility[version] ??= {}
+                    // Only record evidence for a version already registered in this PR.
+                    if (!Object.hasOwn(entry.compatibility, version)) continue
+                    const release = entry.compatibility[version]
                     const hosts = release.verified_hosts ??= []
                     for (const host of evidence.verified_hosts) {
                       if (hosts.some(existing => existing.version === host.version)) continue
