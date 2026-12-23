@@ -1,0 +1,33 @@
+{
+  "id": "deer-flow/deerflow-extension-trajectory",
+  "kind": "extension",
+  "category": "governance",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-trajectory",
+  "documentation": {
+    "manifest_path": "deerflow_extension_trajectory/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-trajectory"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-trajectory/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "xypang33-sketch"
+      }
+    ]
+  },
+  "compatibility": {
+    "0.6.2": {
+      "verified_hosts": [
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/51272992849/job/158393507966"
+        }
+      ]
+    }
+  }
+}
