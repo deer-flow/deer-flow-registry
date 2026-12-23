@@ -1,0 +1,33 @@
+{
+  "id": "deer-flow/deerflow-extension-anysearch",
+  "kind": "extension",
+  "category": "other",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-anysearch",
+  "name": "AnySearch web tools",
+  "summary": "Search the web, extract page content, discover search capabilities and run up to five queries in parallel. Select each tool explicitly in config.yaml.",
+  "docs_url": "https://github.com/deer-flow/deerflow-extension-anysearch#readme",
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-anysearch"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-anysearch/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "hieutran0413"
+      }
+    ]
+  },
+  "compatibility": {
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.2.0",
+          "ci_url": "https://github.com/deer-flow/deerflow-extension-anysearch/actions/runs/50844074710/job/156923559901"
+        }
+      ]
+    }
+  }
+}
