@@ -1,0 +1,33 @@
+{
+  "id": "deer-flow/deerflow-extension-boost",
+  "kind": "extension",
+  "category": "governance",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-boost",
+  "documentation": {
+    "manifest_path": "deerflow_extension_boost/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-boost"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-boost/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "jiuyueQ"
+      }
+    ]
+  },
+  "compatibility": {
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.2.0",
+          "ci_url": "https://github.com/deer-flow/deerflow-extension-boost/actions/runs/51477079090/job/159080292230"
+        }
+      ]
+    }
+  }
+}
