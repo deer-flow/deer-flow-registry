@@ -1,0 +1,26 @@
+{
+  "id": "deer-flow/deerflow-extension-kleene",
+  "kind": "extension",
+  "category": "governance",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-kleene",
+  "documentation": {
+    "manifest_path": "deerflow_extension_kleene/deerflow-extension.json"
+  },
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-kleene"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-kleene/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "LingYi-Liang"
+      }
+    ]
+  },
+  "compatibility": {
+    "0.2.0": {}
+  }
+}
