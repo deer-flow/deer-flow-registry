@@ -25,7 +25,11 @@
       "verified_hosts": [
         {
           "version": "2.2.0",
-          "ci_url": "https://github.com/deer-flow/deerflow-extension-boost/actions/runs/51477079090/job/159080292230"
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/51478487937/job/159099230592"
+        },
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/51478487937/job/159099230603"
         }
       ]
     }
