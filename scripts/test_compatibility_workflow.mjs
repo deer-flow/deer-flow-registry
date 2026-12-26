@@ -97,9 +97,9 @@ test('one successfully tested version cannot satisfy another version with no pas
     addHeading() {return this;}, addRaw() {return this;}, addTable() {return this;}, async write() {},
   };
   await vm.runInNewContext(script('released-extension-compatibility.yml'), {
-    context: {repo, runId: 1}, process: {env: {MATRIX: JSON.stringify({include: expected}), GITHUB_RUN_ATTEMPT: '1'}},
+    context: {repo, runId: 1}, process: {env: {MATRIX_RESULT:"success", MATRIX: JSON.stringify({include: expected}), GITHUB_RUN_ATTEMPT: '1'}},
     github: {rest: {actions: {listJobsForWorkflowRun: async () => jobs}}, paginate: async fn => fn()},
-    core: {summary, setFailed: message => failed.push(message)},
+    core: {summary, setFailed: message => failed.push(message),setOutput(){}},
     require: () => ({writeFileSync() {}}),
   });
   assert.match(failed.join('\n'), /demo==0\.1\.1/);
@@ -120,12 +120,34 @@ test('not applicable is not passing evidence and required not applicable fails a
     let report;
     const summary = {addHeading(){return this;},addRaw(){return this;},addTable(){return this;},async write(){}};
     await vm.runInNewContext(script('released-extension-compatibility.yml'), {
-      context:{repo,runId:1},process:{env:{MATRIX:JSON.stringify({include:expected}),GITHUB_RUN_ATTEMPT:'1'}},
+      context:{repo,runId:1},process:{env:{MATRIX_RESULT:"success",MATRIX:JSON.stringify({include:expected}),GITHUB_RUN_ATTEMPT:'1'}},
       github:{rest:{actions:{listJobsForWorkflowRun:async()=>[skipped,passing]}},paginate:async fn=>fn()},
-      core:{summary,setFailed:message=>failed.push(message)},require:()=>({writeFileSync:(_,data)=>{report=JSON.parse(data)}}),
+      core:{summary,setFailed:message=>failed.push(message),setOutput(){}},require:()=>({writeFileSync:(_,data)=>{report=JSON.parse(data)}}),
     });
     assert.equal(report.results[0].status,'not_applicable');
     assert.equal(report.results[1].status,'passed');
     assert.equal(failed.length, required ? 1 : 0);
   }
+});
+
+test('failed planner fails admission without parsing an empty matrix or publishing false evidence', async () => {
+  const failed = [];
+  const summary = {addHeading(){return this;},addRaw(){return this;},addTable(){return this;},async write(){}};
+  await vm.runInNewContext(script('released-extension-compatibility.yml'), {
+    context:{repo,runId:1},process:{env:{MATRIX:'',MATRIX_RESULT:'failure',FULL_RUN:'true',GITHUB_RUN_ATTEMPT:'1'}},
+    github:{paginate:async()=>{throw new Error('must not query jobs when planning failed')}},
+    core:{summary,setFailed:m=>failed.push(m),setOutput:()=>{throw new Error('must not mark a report as written')}},
+    require:()=>({writeFileSync(){throw new Error('must not write a fabricated compatibility report')}}),
+  });
+  assert.match(failed.join(' '), /planning failed/i);
+});
+
+test('successful planner with malformed matrix still fails without fabricating a report', async () => {
+  const failed = [];
+  await vm.runInNewContext(script('released-extension-compatibility.yml'), {
+    process:{env:{MATRIX:'{"include":[]}',MATRIX_RESULT:'success'}},
+    core:{setFailed:message=>failed.push(message)},
+    require:()=>({writeFileSync(){throw new Error('no false report')}}),
+  });
+  assert.match(failed.join(' '), /invalid or empty matrix/);
 });

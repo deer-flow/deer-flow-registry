@@ -11,7 +11,7 @@ class HostDiscoveryTests(unittest.TestCase):
         release = {"tag_name": "v3.0.0", "draft": False, "prerelease": False}
         project = io.BytesIO(f'[project]\nversion = "{version}"'.encode())
         with patch.object(plan, "fetch_json", side_effect=[release, {"sha": "a"}, {"sha": commit}]), \
-                patch.object(plan, "urlopen", return_value=project):
+                patch.object(plan, "fetch_bytes", return_value=project.getvalue()):
             return plan.discover_hosts(monitor=monitor)
 
     def test_monitor_pins_stable_and_development_commits(self):

@@ -220,3 +220,21 @@ marketplace publication. Partial totals omit unavailable packages.
 For local preview, first build the marketplace, then run
 `python scripts/publish_insights.py` and serve `dist` as described above.
 The latest observed UTC date and snapshot generation date are shown on the page.
+
+
+## Metadata fetch failures
+
+Catalog builds and compatibility planning retry transient HTTP failures
+(429, 500, 502, 503, 504), connection failures and timeouts with at most two
+bounded backoff retries. A missing release/file (404), authorization error,
+certificate error or invalid metadata is not treated as a transient failure.
+For GitHub raw file metadata only, exhausted transient failures can fall back
+to the official GitHub Contents API at the same repository, ref and path
+(`main` or an exact full commit SHA). Credentials are restricted to
+`api.github.com` and are not forwarded on redirects, to PyPI or to raw hosts.
+
+If compatibility planning still fails, the verdict explicitly fails with a
+planning/setup message, integration does not run and no compatibility report
+artifact is generated. In particular, a network outage cannot become passing
+or failing extension compatibility evidence; the latest previously generated
+full report remains available until a subsequent actual compatibility run.

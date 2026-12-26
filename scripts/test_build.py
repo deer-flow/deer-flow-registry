@@ -3,7 +3,7 @@ import unittest
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler
 
 import build
@@ -188,3 +188,73 @@ class RequiredHostValidationTest(unittest.TestCase):
         candidate = copy.deepcopy(entry)
         candidate["compatibility"][version]["required_hosts"] = ["2.2.0", "current-main", "dev:"+"a"*40]
         build.validate(candidate, "extensions")
+
+class MetadataRetryTests(unittest.TestCase):
+    def test_pypi_handshake_timeout_then_success(self):
+        url = "https://pypi.org/pypi/demo/0.1.0/json"
+        with patch("time.sleep") as delay, patch.object(build, "urlopen", side_effect=[
+            URLError(TimeoutError("TLS handshake timed out")), io.BytesIO(b'{"ok":true}')
+        ]) as fetch:
+            self.assertEqual(build.fetch_json(url), {"ok": True})
+            self.assertEqual(fetch.call_count, 2)
+            delay.assert_called_once()
+
+    def test_503_retries_bounded_then_raises_and_404_never_retries(self):
+        url = "https://pypi.org/pypi/demo/0.1.0/json"
+        for code, count in [(503, 3), (404, 1), (401, 1)]:
+            with self.subTest(code=code), patch("time.sleep"), patch.object(
+                build, "urlopen", side_effect=HTTPError(url, code, "error", {}, None)
+            ) as fetch:
+                with self.assertRaises(HTTPError):
+                    build.fetch_json(url)
+                self.assertEqual(fetch.call_count, count)
+
+    def test_raw_github_transient_failure_uses_contents_api_at_same_ref(self):
+        import base64, json
+        ref = "a"*40
+        raw = f"https://raw.githubusercontent.com/bytedance/deer-flow/{ref}/backend/pyproject.toml"
+        data = b'[project]\nversion="2.3.0-dev"\n'
+        contents = io.BytesIO(json.dumps({"type":"file","encoding":"base64","content":base64.b64encode(data).decode()}).encode())
+        with patch.dict(build.os.environ, {"GH_TOKEN":"test-token"}, clear=True), patch("time.sleep"), patch.object(
+            build, "urlopen", side_effect=[HTTPError(raw,503,"unavailable",{},None)]*3 + [contents]
+        ) as fetch:
+            self.assertEqual(build.fetch_bytes(raw), data)
+            self.assertEqual(fetch.call_count, 4)
+            for call in fetch.call_args_list[:3]:
+                self.assertEqual(call.args[0].full_url, raw)
+                self.assertIsNone(call.args[0].get_header("Authorization"))
+            request = fetch.call_args.args[0]
+            self.assertEqual(request.full_url, f"https://api.github.com/repos/bytedance/deer-flow/contents/backend/pyproject.toml?ref={ref}")
+            self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+
+    def test_missing_raw_file_does_not_fallback(self):
+        raw = "https://raw.githubusercontent.com/owner/demo/main/deerflow-extension.json"
+        with patch("time.sleep"), patch.object(build,"urlopen",side_effect=HTTPError(raw,404,"missing",{},None)) as fetch:
+            with self.assertRaises(HTTPError):
+                build.fetch_json(raw)
+            self.assertEqual(fetch.call_count, 1)
+
+    def test_rate_limit_respects_bounded_retry_after(self):
+        url = "https://pypi.org/pypi/demo/0.1.0/json"
+        with patch("time.sleep") as delay, patch.object(build,"urlopen",side_effect=[
+            HTTPError(url,429,"rate limited",{"Retry-After":"120"},None),io.BytesIO(b'{"ok":true}')
+        ]):
+            self.assertEqual(build.fetch_json(url), {"ok": True})
+            delay.assert_called_once_with(10)
+
+    def test_no_retry_for_certificate_verification_failure(self):
+        import ssl
+        error = URLError(ssl.SSLCertVerificationError("certificate verify failed"))
+        with patch("time.sleep") as delay,patch.object(build,"urlopen",side_effect=error) as fetch:
+            with self.assertRaises(URLError):
+                build.fetch_json("https://pypi.org/pypi/demo/json")
+            self.assertEqual(fetch.call_count,1)
+            delay.assert_not_called()
+
+    def test_raw_fallback_rejects_other_origins_and_ambiguous_refs(self):
+        for url in ["https://raw.githubusercontent.com.example.org/owner/repo/main/file",
+                    "https://raw.githubusercontent.com/owner/repo/feature/file",
+                    "https://raw.githubusercontent.com/owner/repo/main/%2E%2E/other",
+                    "https://raw.githubusercontent.com/owner/repo/main/file?ref=other"]:
+            with self.subTest(url=url):
+                self.assertIsNone(build.github_contents_url(url))

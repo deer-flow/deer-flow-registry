@@ -1,6 +1,7 @@
 """Validate registry entries and build the public catalog and static site."""
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
@@ -8,8 +9,13 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
-from urllib.error import HTTPError
-from urllib.parse import quote, urlsplit
+import socket
+import ssl
+import sys
+import time
+from http.client import HTTPException
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 from packaging.requirements import Requirement
@@ -149,15 +155,96 @@ def read_entries():
     return entries
 
 
-def fetch_json(url, accept="application/json"):
+RETRY_HTTP = {429, 500, 502, 503, 504}
+MAX_METADATA_BYTES = 8_000_000
+
+
+def transient_fetch_error(error):
+    if isinstance(error, HTTPError):
+        return error.code in RETRY_HTTP
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return False
+    if isinstance(reason, (TimeoutError, ConnectionError, HTTPException)):
+        return True
+    if isinstance(reason, socket.gaierror):
+        return reason.errno == socket.EAI_AGAIN
+    # urllib may wrap a platform-specific TLS/socket timeout in an OSError
+    # or plain message rather than TimeoutError.
+    return any(text in str(reason).lower() for text in (
+        "timed out", "timeout", "connection reset", "temporary failure in name resolution",
+    ))
+
+
+def request_bytes(url, accept):
     request = Request(url, headers={"Accept": accept, "User-Agent": "deer-flow-registry/1"})
     endpoint = urlsplit(url)
     token = os.environ.get("GH_TOKEN")
     if token and endpoint.scheme == "https" and endpoint.netloc == "api.github.com":
         # Do not forward credentials to redirect targets or other metadata hosts.
         request.add_unredirected_header("Authorization", f"Bearer {token}")
-    with urlopen(request, timeout=25) as response:
-        return json.load(response)
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=25) as response:
+                data = response.read(MAX_METADATA_BYTES + 1)
+            if len(data) > MAX_METADATA_BYTES:
+                raise ValueError("Registry metadata exceeds size limit")
+            return data
+        except (URLError, OSError, HTTPException) as error:
+            if attempt == 2 or not transient_fetch_error(error):
+                raise
+            delay = (1, 3)[attempt]
+            if isinstance(error, HTTPError) and error.headers:
+                retry_after = error.headers.get("Retry-After", "")
+                if retry_after.isdigit() and len(retry_after) <= 5:
+                    delay = min(10, max(delay, int(retry_after)))
+            if isinstance(error, HTTPError):
+                error.close()
+            print(f"Transient metadata fetch failure at {endpoint.netloc}; retry {attempt + 1}/2 in {delay}s", file=sys.stderr)
+            time.sleep(delay)
+
+
+def github_contents_url(url):
+    """Fallback only to the same official GitHub repo/ref/path."""
+    endpoint = urlsplit(url)
+    if (endpoint.scheme != "https" or endpoint.netloc != "raw.githubusercontent.com"
+            or endpoint.query or endpoint.fragment):
+        return None
+    parts = endpoint.path.lstrip("/").split("/", 3)
+    if len(parts) != 4:
+        return None
+    owner, repo, ref, path = parts
+    if not all(re.fullmatch(r"[A-Za-z0-9_.-]+", item) and item not in {".", ".."} for item in (owner, repo)):
+        return None
+    if ref != "main" and not re.fullmatch(r"[0-9a-f]{40}", ref):
+        return None
+    path = unquote(path)
+    if not path or "\\" in path or any(part in {"", ".", ".."} for part in path.split("/")):
+        return None
+    return f"https://api.github.com/repos/{owner}/{repo}/contents/{quote(path)}?ref={quote(ref)}"
+
+
+def fetch_bytes(url, accept="application/octet-stream"):
+    try:
+        return request_bytes(url, accept)
+    except (URLError, OSError, HTTPException) as error:
+        fallback = github_contents_url(url)
+        if not fallback or not transient_fetch_error(error):
+            raise
+    # Retry the official Contents API, not arbitrary mirrors. Decode only a
+    # regular file response. Tokens remain restricted to the API origin.
+    print("GitHub raw metadata retries exhausted; trying Contents API at the same ref", file=sys.stderr)
+    record = json.loads(request_bytes(fallback, "application/vnd.github+json"))
+    if record.get("type") != "file" or record.get("encoding") != "base64":
+        raise ValueError("GitHub Contents API did not return a base64 file")
+    content = base64.b64decode("".join(record["content"].split()), validate=True)
+    if len(content) > MAX_METADATA_BYTES:
+        raise ValueError("Registry metadata exceeds size limit")
+    return content
+
+
+def fetch_json(url, accept="application/json"):
+    return json.loads(fetch_bytes(url, accept))
 
 
 def registered_versions(entry, *, verified_only=False):

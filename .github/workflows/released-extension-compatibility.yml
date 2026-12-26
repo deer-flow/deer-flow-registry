@@ -57,7 +57,7 @@ jobs:
 
   integration:
     needs: matrix
-    if: needs.matrix.outputs.empty != 'true'
+    if: needs.matrix.result == 'success' && needs.matrix.outputs.empty != 'true'
     name: ${{ matrix.package }}==${{ matrix.version }} on DeerFlow ${{ matrix.host_version }}${{ matrix.suffix }}
     continue-on-error: ${{ (github.event_name == 'pull_request' || inputs.host_version == '') && !matrix.required }}
     runs-on: ubuntu-latest
@@ -163,17 +163,32 @@ jobs:
           test "$result" = passed
 
   verdict:
-    if: always() && !cancelled() && needs.matrix.outputs.empty != 'true'
+    if: always() && !cancelled() && (needs.matrix.result != 'success' || needs.matrix.outputs.empty != 'true')
     needs: [matrix, integration]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v8
+        id: verdict
         env:
+          MATRIX_RESULT: ${{ needs.matrix.result }}
           MATRIX: ${{ needs.matrix.outputs.matrix }}
           FULL_RUN: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.host_version && !inputs.extension && !inputs.package_version && !inputs.host_commit) }}
         with:
           script: |
-            const expected = JSON.parse(process.env.MATRIX).include
+            if (process.env.MATRIX_RESULT !== 'success') {
+              await core.summary.addHeading('Compatibility planning failed')
+                .addRaw('No compatibility tests ran. See the matrix job for the setup/metadata error; no report was generated.').write()
+              core.setFailed('Compatibility planning failed; no published-wheel compatibility verdict.')
+              return
+            }
+            let expected
+            try {
+              expected = JSON.parse(process.env.MATRIX).include
+              if (!Array.isArray(expected) || expected.length === 0) throw new Error('missing planned rows')
+            } catch (error) {
+              core.setFailed('Compatibility planning produced an invalid or empty matrix; no evidence generated.')
+              return
+            }
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
               ...context.repo, run_id: context.runId, per_page: 100
             })
@@ -213,8 +228,9 @@ jobs:
               schema_version: 1, generated_at: new Date().toISOString(),
               run_id: context.runId, run_attempt: Number(process.env.GITHUB_RUN_ATTEMPT), results
             }, null, 2))
+            core.setOutput('report_written', 'true')
       - name: Save compatibility report
-        if: always() && !cancelled() && github.event_name != 'pull_request'
+        if: always() && !cancelled() && steps.verdict.outputs.report_written == 'true' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: compat-status-${{ github.run_attempt }}

@@ -9,14 +9,13 @@ import subprocess
 import sys
 import tomllib
 from urllib.parse import urlsplit
-from urllib.request import urlopen
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-from build import ROOT, fetch_json, read_entries, registered_versions, published_release
+from build import ROOT, fetch_bytes, fetch_json, read_entries, registered_versions, published_release
 
 
 def select_entries(entries, selector):
@@ -82,8 +81,7 @@ def discover_hosts(*, monitor=False):
     hosts = [{"host_version": tag[1:], "host_ref": stable}]
     commit = fetch_json(f"{UPSTREAM}/commits/main")["sha"]
     url = f"https://raw.githubusercontent.com/bytedance/deer-flow/{commit}/backend/pyproject.toml"
-    with urlopen(url, timeout=25) as response:
-        version = tomllib.load(response)["project"]["version"]
+    version = tomllib.loads(fetch_bytes(url).decode("utf-8"))["project"]["version"]
     if not re.fullmatch(VERSION + "(?:-dev)?", version):
         raise ValueError(f"Unexpected main version: {version}")
     if version.endswith("-dev") or (monitor and commit != stable):
@@ -115,8 +113,7 @@ def development_host(ref):
     if comparison["status"] not in {"ahead", "identical"} or comparison["merge_base_commit"]["sha"] != ref:
         raise ValueError(f"{ref}: development baseline must be in upstream main history")
     url = f"https://raw.githubusercontent.com/bytedance/deer-flow/{ref}/backend/pyproject.toml"
-    with urlopen(url, timeout=25) as response:
-        version = tomllib.load(response)["project"]["version"]
+    version = tomllib.loads(fetch_bytes(url).decode("utf-8"))["project"]["version"]
     if not re.fullmatch(VERSION + "-dev", version):
         raise ValueError("pinned development baseline must identify a -dev host; use a formal version otherwise")
     return {"host_version": version, "host_ref": ref}
@@ -125,8 +122,7 @@ def development_host(ref):
 @lru_cache(maxsize=32)
 def host_api(ref):
     url = f"https://raw.githubusercontent.com/bytedance/deer-flow/{ref}/backend/packages/extension-api/pyproject.toml"
-    with urlopen(url, timeout=25) as response:
-        metadata = tomllib.load(response)["project"]
+    metadata = tomllib.loads(fetch_bytes(url).decode("utf-8"))["project"]
     if metadata["name"] != "deerflow-extension-api":
         raise ValueError("Unexpected host extension API package")
     return str(Version(metadata["version"]))
