@@ -118,7 +118,27 @@ missing verified hosts to the changed extension JSON files in a single commit.
 Existing evidence, other package versions and declared ranges are preserved.
 The commit requires the tested head SHA. For forks or blocked writes, use the
 suggested records in the comment. Failed tests never count as verification.
-The reporting job has no checkout and never executes extension code.
+The reporting job never executes extension code. It checks out only its trusted
+default-branch workflow revision to load the verifier, never the pull request
+or extension. Automatic writeback is restricted to pure catalog-entry PRs.
+The job uses its existing repository-scoped `GITHUB_TOKEN`, with `checks: write`
+for the evidence check; no additional App or PAT credentials are required.
+
+After a writeback, the reporting job
+reads the exact new commit and its catalog JSON through the GitHub API,
+requires the tested head as its sole parent, and checks that only the
+verified hosts from successful integration jobs were appended. A distinct
+`Registry compatibility evidence` check on the new SHA reports that result.
+It does not rerun the original host integration matrix or grant a second
+approval, and does not replace the original Registry build/compatibility
+evidence. A reviewer must still inspect the PR and merge it manually. Any
+writeback validation failure needs investigation, not a forced merge.
+
+Run the lightweight verifier regressions locally with:
+
+```sh
+node --test scripts/test_verify_compatibility_writeback.cjs
+```
 
 ### Daily compatibility monitor
 
