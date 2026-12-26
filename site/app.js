@@ -112,9 +112,10 @@ function listingBadges(entry) {
 }
 
 function compatibilityLabel(compatibility) {
-  if (compatibility?.requires_deerflow) return `DeerFlow ${compatibility.requires_deerflow}`;
-  const first = compatibility?.verified_hosts?.[0];
-  if (first) return `DeerFlow ${first.version}`;
+  const hosts = compatibility?.verified_hosts ?? [];
+  const stable = hosts.find(host => !host.version.endsWith("-dev"));
+  if (stable) return `DeerFlow ${stable.version}`;
+  if (hosts.length) return `DeerFlow ${hosts[0].version} · ${t("development snapshot", "开发快照")}`;
   return null;
 }
 
@@ -154,11 +155,11 @@ function render() {
     button.href = entryURL(entry).href;
     const copy = copyFor(entry);
     button.append(listingBadges(entry), element("h2", copy.title), element("p", copy.description));
-    const release = entry.latest_stable_release;
+    const release = entry.latest_verified_release;
     if (release) {
       const compatibility = compatibilityLabel(release.compatibility);
       const version = element("span", [`v${release.version}`, compatibility].filter(Boolean).join(" · "), "version");
-      if (!release.compatibility?.requires_deerflow && release.compatibility?.verified_hosts?.length) {
+      if (release.compatibility?.verified_hosts?.length) {
         version.append(verifiedIcon());
       }
       button.append(version);
@@ -188,9 +189,9 @@ function showDetail(entry) {
     details.append(element("h3", t("How to use it", "使用方法")), list);
   }
 
-  const release = entry.latest_stable_release;
+  const release = entry.latest_verified_release;
   if (release) {
-    details.append(element("h3", `${t("Latest stable release", "最新稳定版")} · ${release.version}`));
+    details.append(element("h3", `${t("Latest verified release", "最新已验证版本")} · ${release.version}`));
     if (release.requires_python) details.append(element("p", `Python ${release.requires_python}`));
     const compatibility = release.compatibility;
     if (compatibility?.requires_deerflow) {
@@ -201,6 +202,7 @@ function showDetail(entry) {
       paragraph.append(verifiedIcon(), document.createTextNode(" · "), link(t("CI result ↗", "CI 结果 ↗"), host.ci_url));
       if (host.version.endsWith("-dev")) {
         paragraph.append(document.createTextNode(locale === "zh-CN" ? " · 仅验证 CI 使用的开发快照" : " · Verified for the development snapshot used by CI"));
+        if (host.host_commit) paragraph.append(element("code", " " + host.host_commit.slice(0, 12)));
       }
       details.append(paragraph);
     }
@@ -246,7 +248,7 @@ try {
   const response = await fetch("./catalog.json");
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const catalog = await response.json();
-  entries = catalog.entries;
+  entries = catalog.entries.filter(entry => entry.kind !== "extension" || entry.latest_verified_release);
   state = "ready";
   render();
   syncDetail();

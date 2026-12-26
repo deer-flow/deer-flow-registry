@@ -20,7 +20,7 @@ on:
         type: string
         required: false
       package_version:
-        description: PyPI version (empty uses latest stable; requires extension)
+        description: PyPI version (empty uses latest verified registered version; requires extension)
         type: string
         required: false
 
@@ -57,7 +57,7 @@ jobs:
 
   integration:
     needs: matrix
-    if: needs.matrix.outputs.empty != 'true'
+    if: needs.matrix.result == 'success' && needs.matrix.outputs.empty != 'true'
     name: ${{ matrix.package }}==${{ matrix.version }} on DeerFlow ${{ matrix.host_version }}${{ matrix.suffix }}
     continue-on-error: ${{ (github.event_name == 'pull_request' || inputs.host_version == '') && !matrix.required }}
     runs-on: ubuntu-latest
@@ -71,25 +71,35 @@ jobs:
       PACKAGE: ${{ matrix.package }}
       VERSION: ${{ matrix.version }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Host API requirement not applicable
+        if: ${{ !matrix.applicable }}
+        env:
+          HOST_API: ${{ matrix.host_api }}
+        run: echo "Host extension API $HOST_API does not satisfy the published wheel's declared requirement."
+      - if: matrix.applicable
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: bytedance/deer-flow
           ref: ${{ matrix.host_ref }}
           path: host
           persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - if: matrix.applicable
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: ${{ matrix.repository }}
           ref: ${{ matrix.source_tag }}
           path: extension-source
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - if: matrix.applicable
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - if: matrix.applicable
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           version: '0.11.1'
       - name: Install the locked host
+        if: matrix.applicable
         working-directory: host/backend
         run: |
           uv sync --locked --group dev
@@ -103,6 +113,7 @@ jobs:
               print(f"{package}=={version(package)}")
           PY
       - name: Install the published wheel and run offline integration
+        if: matrix.applicable
         id: compatibility
         env:
           PYTHONPATH: ${{ github.workspace }}/host/backend
@@ -152,17 +163,32 @@ jobs:
           test "$result" = passed
 
   verdict:
-    if: always() && !cancelled() && needs.matrix.outputs.empty != 'true'
+    if: always() && !cancelled() && (needs.matrix.result != 'success' || needs.matrix.outputs.empty != 'true')
     needs: [matrix, integration]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v8
+        id: verdict
         env:
+          MATRIX_RESULT: ${{ needs.matrix.result }}
           MATRIX: ${{ needs.matrix.outputs.matrix }}
           FULL_RUN: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.host_version && !inputs.extension && !inputs.package_version && !inputs.host_commit) }}
         with:
           script: |
-            const expected = JSON.parse(process.env.MATRIX).include
+            if (process.env.MATRIX_RESULT !== 'success') {
+              await core.summary.addHeading('Compatibility planning failed')
+                .addRaw('No compatibility tests ran. See the matrix job for the setup/metadata error; no report was generated.').write()
+              core.setFailed('Compatibility planning failed; no published-wheel compatibility verdict.')
+              return
+            }
+            let expected
+            try {
+              expected = JSON.parse(process.env.MATRIX).include
+              if (!Array.isArray(expected) || expected.length === 0) throw new Error('missing planned rows')
+            } catch (error) {
+              core.setFailed('Compatibility planning produced an invalid or empty matrix; no evidence generated.')
+              return
+            }
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
               ...context.repo, run_id: context.runId, per_page: 100
             })
@@ -174,7 +200,9 @@ jobs:
               const name = row.package + '==' + row.version + ' on DeerFlow ' + row.host_version + (row.suffix || '')
               const job = jobs.find(job => job.name === name)
               const test = job?.steps.find(step => step.name === 'Install the published wheel and run offline integration')
+              const notApplicable = job?.steps.find(step => step.name === 'Host API requirement not applicable')
               const status = !job ? 'missing' :
+                row.applicable === false && notApplicable?.conclusion === 'success' && test?.conclusion === 'skipped' ? 'not_applicable' :
                 !test || test.conclusion === 'skipped' ? 'setup_failed' :
                 test.conclusion === 'success' && job.conclusion === 'success' ? 'passed' : 'failed'
               const ci_url = job?.html_url || null
@@ -183,13 +211,15 @@ jobs:
                 row.host_ref.slice(0, 12), row.required ? 'yes' : 'no',
                 ci_url ? '<a href="' + ci_url + '">' + status + '</a>' : status])
               if (status === 'passed') {
-                passed.add(row.repository)
+                // A main commit sharing a formal release version is not that
+                // release and cannot yield a verified_hosts record for it.
+                if (row.suffix !== ' (main)') passed.add(row.package + "==" + row.version)
               } else if (row.required) {
-                core.setFailed('Claimed compatibility failed for ' + name)
+                core.setFailed('Required host did not pass (' + status + ') for ' + name)
               }
             }
             for (const row of expected) {
-              if (!passed.has(row.repository)) core.setFailed('No verified host for ' + row.package)
+              if (!passed.has(row.package + '==' + row.version)) core.setFailed('No verified host for ' + row.package + '==' + row.version)
             }
             const count = results.filter(row => row.status === 'passed').length
             await summary.addRaw(count + ' of ' + results.length + ' combinations passed.').addTable(table).write()
@@ -198,8 +228,9 @@ jobs:
               schema_version: 1, generated_at: new Date().toISOString(),
               run_id: context.runId, run_attempt: Number(process.env.GITHUB_RUN_ATTEMPT), results
             }, null, 2))
+            core.setOutput('report_written', 'true')
       - name: Save compatibility report
-        if: always() && !cancelled() && github.event_name != 'pull_request'
+        if: always() && !cancelled() && steps.verdict.outputs.report_written == 'true' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: compat-status-${{ github.run_attempt }}
