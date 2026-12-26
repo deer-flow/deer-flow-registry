@@ -1,0 +1,33 @@
+{
+  "id": "deer-flow/deerflow-extension-skill-review",
+  "kind": "extension",
+  "category": "governance",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-skill-review",
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-skill-review"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-skill-review/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "shaojunying"
+      }
+    ]
+  },
+  "documentation": {
+    "manifest_path": "deerflow_extension_skill_review/deerflow-extension.json"
+  },
+  "compatibility": {
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/51888650046/job/160424724154"
+        }
+      ]
+    }
+  }
+}
