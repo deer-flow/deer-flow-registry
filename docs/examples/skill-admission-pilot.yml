@@ -1,0 +1,54 @@
+name: Skill admission pilot
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/skill-admission-pilot.yml'
+      - 'scripts/skill_admission.py'
+      - 'scripts/test_skill_admission.py'
+      - 'tests/fixtures/health-vietnam-skill-admission.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: bytedance/deer-flow
+          ref: 40c0d6a471a050cd57e3a0d0324bec997fdb33e9
+          path: host
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.11.1'
+          enable-cache: false
+      - name: Test pilot input and evidence validation
+        run: python -m unittest discover -s scripts -p test_skill_admission.py
+      - name: Install trusted pinned host dependencies
+        working-directory: host/backend
+        run: uv sync --locked --no-dev
+      - name: Scan the immutable PR 18 fixture (report-only)
+        run: |
+          python scripts/skill_admission.py \
+            --entry tests/fixtures/health-vietnam-skill-admission.json \
+            --host host --python host/backend/.venv/bin/python \
+            --output skill-admission-pilot.json
+      - name: Upload summary evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: skill-admission-pilot
+          path: skill-admission-pilot.json
+          if-no-files-found: warn
+          retention-days: 14

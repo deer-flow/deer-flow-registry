@@ -1,0 +1,10 @@
+{
+  "repository_url": "https://github.com/healthvietnam/healthvietnam.com",
+  "distribution": {
+    "type": "git",
+    "ref": "cb384e8cb3a7a889f04489cb3bb5f943768b107b",
+    "path": "skills"
+  },
+  "proposal": "https://github.com/deer-flow/deer-flow-registry/pull/18",
+  "proposal_head": "7795712f9a1167e9b2371d6204e883cae0e118f1"
+}

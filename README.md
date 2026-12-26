@@ -146,3 +146,45 @@ marketplace publication. Partial totals omit unavailable packages.
 For local preview, first build the marketplace, then run
 `python scripts/publish_insights.py` and serve `dist` as described above.
 The latest observed UTC date and snapshot generation date are shown on the page.
+
+## Experimental Skill Pack admission pilot
+
+The `Skill admission pilot` is an experiment, not an open registration or
+admission policy. The proposed workflow is provided as an inactive
+[example](docs/examples/skill-admission-pilot.yml) for review. A maintainer
+with workflow write permission must install it under `.github/workflows/`
+before it can run automatically. Its fixture copies only the immutable source
+coordinates from [Registry PR #18](https://github.com/deer-flow/deer-flow-registry/pull/18)
+(head `7795712f9a1167e9b2371d6204e883cae0e118f1`). It never adds that entry to
+`catalog/skills` or changes the generated marketplace.
+
+The pilot fetches bounded public GitHub Git objects at the declared commit and
+path, verifies each blob's size and Git hash, rejects links/submodules and
+ambiguous or oversized packages, and finds each independent Skill root. A
+root-level README/LICENSE/NOTICE outside the Skill directories is reported as
+pack metadata, not scanned as a skill. Each Skill's complete directory is
+passed as data to the existing `deerflow.skills.review.cli` at a pinned
+upstream DeerFlow commit. It does not install or execute Skill scripts,
+initialize an agent, contact MCP servers, or use an LLM API key.
+
+The uploaded JSON contains source and scanner commits, per-Skill package
+digests, severity counts and rule/location summaries. Raw excerpts and model
+or scanner diagnostics are intentionally not published. `blocked`, `review`,
+`passed` and `incomplete` are *pilot observations*. Infrastructure errors or
+incomplete scans fail the workflow; complete scans with findings are reported
+without implying admission. A static pass is not proof of operational safety,
+privacy, functionality or compatibility with an external service.
+
+To reproduce locally after checking out the pinned DeerFlow commit in `host`
+and running `uv sync --locked --no-dev` inside `host/backend`:
+
+```sh
+python scripts/skill_admission.py \
+  --entry tests/fixtures/health-vietnam-skill-admission.json \
+  --host host --python host/backend/.venv/bin/python \
+  --output skill-admission-pilot.json
+```
+
+Before opening Skill Pack registration, follow up separately on the required
+CI gate, review/waiver policy, published evidence schema, source-to-install
+identity, scanner updates, and any privacy or external-service checks.
