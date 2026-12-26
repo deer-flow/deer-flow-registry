@@ -1,0 +1,20 @@
+{
+  "id": "deer-flow/deerflow-extension-skill-review",
+  "kind": "extension",
+  "category": "other",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-skill-review",
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-skill-review"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-skill-review/issues"
+  },
+  "documentation": {
+    "manifest_path": "deerflow_extension_skill_review/deerflow-extension.json"
+  },
+  "compatibility": {
+    "0.1.0": {}
+  }
+}
