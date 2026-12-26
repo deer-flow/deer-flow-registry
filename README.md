@@ -94,7 +94,31 @@ missing verified hosts to the changed extension JSON files in a single commit.
 Existing evidence, other package versions and declared ranges are preserved.
 The commit requires the tested head SHA. For forks or blocked writes, use the
 suggested records in the comment. Failed tests never count as verification.
-The reporting job has no checkout and never executes extension code.
+The active reporting job has no checkout and never executes extension code.
+
+**Proposed report-only verification (draft).** The workflow in
+[`docs/examples/compatibility-report-with-evidence-check.yml`](docs/examples/compatibility-report-with-evidence-check.yml)
+is a reviewable replacement for `.github/workflows/compatibility-report.yml`,
+not an active workflow. It requires the repository's workflow-edit permission
+to activate, and adds only `checks: write` to the report job's existing
+permissions (no additional App or PAT credentials). The proposed job checks
+out only its trusted default-branch workflow revision to load the verifier,
+never the pull request or extension. It automatically commits only pure
+catalog-entry PRs. After a writeback, it
+reads the exact new commit and its catalog JSON through the GitHub API,
+requires the tested head as its sole parent, and checks that only the
+verified hosts from successful integration jobs were appended. A distinct
+`Registry compatibility evidence` check on the new SHA reports that result.
+It does not rerun the original host integration matrix or grant a second
+approval, and does not replace the original Registry build/compatibility
+evidence. A reviewer must still inspect the PR and merge it manually. Any
+writeback validation failure needs investigation, not a forced merge.
+
+Run the lightweight verifier regressions locally with:
+
+```sh
+node --test scripts/test_verify_compatibility_writeback.cjs
+```
 
 ### Daily compatibility monitor
 
