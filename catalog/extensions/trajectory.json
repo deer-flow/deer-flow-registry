@@ -29,6 +29,17 @@
         }
       ]
     },
-    "0.6.3": {}
+    "0.6.3": {
+      "verified_hosts": [
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/51888981880/job/160425889539"
+        },
+        {
+          "version": "2.2.0",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/51888981880/job/160425889550"
+        }
+      ]
+    }
   }
 }
