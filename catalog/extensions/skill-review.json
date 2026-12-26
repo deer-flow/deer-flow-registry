@@ -1,7 +1,7 @@
 {
   "id": "deer-flow/deerflow-extension-skill-review",
   "kind": "extension",
-  "category": "other",
+  "category": "governance",
   "repository_url": "https://github.com/deer-flow/deerflow-extension-skill-review",
   "distribution": {
     "type": "pypi",
