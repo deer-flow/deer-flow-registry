@@ -46,8 +46,11 @@ function verifyWriteback({testedHead, newHead, commit, before, after, verified})
       const hosts = record.verified_hosts ??= [];
       for (const host of result.verified_hosts) {
         assert(HOST.test(host.version) && JOB_URL.test(host.ci_url), "invalid verified host evidence");
-        if (hosts.some(old => old.version === host.version)) continue;
-        hosts.push({version:host.version, ci_url:host.ci_url});
+        if (host.host_commit !== undefined) {
+          assert(host.version.endsWith("-dev") && SHA.test(host.host_commit), "invalid development host commit");
+        }
+        if (hosts.some(old => old.version === host.version && old.host_commit === host.host_commit)) continue;
+        hosts.push({version:host.version, ci_url:host.ci_url, ...(host.host_commit ? {host_commit:host.host_commit} : {})});
         changed = true;
         added++;
       }

@@ -49,3 +49,14 @@ test("does not register a version inferred from extra passing job evidence", () 
   x.after.get(x.path).compatibility["9.9.9"] = structuredClone(x.after.get(x.path).compatibility["0.2.0"]);
   assert.throws(()=>verifyWriteback(x));
 });
+
+test("keeps distinct exact development snapshots with the same version", () => {
+  const x=fixture();
+  const a={version:"2.3.0-dev",host_commit:"a".repeat(40),ci_url:"https://github.com/deer-flow/deer-flow-registry/actions/runs/123/job/1"};
+  const b={...a,host_commit:"b".repeat(40),ci_url:"https://github.com/deer-flow/deer-flow-registry/actions/runs/123/job/2"};
+  x.verified.get("demo")["0.2.0"].verified_hosts=[a,b];
+  x.after.get(x.path).compatibility["0.2.0"].verified_hosts=structuredClone([a,b]);
+  assert.equal(verifyWriteback(x),2);
+  x.after.get(x.path).compatibility["0.2.0"].verified_hosts[0].host_commit="c".repeat(40);
+  assert.throws(()=>verifyWriteback(x));
+});

@@ -198,7 +198,7 @@ jobs:
               if (status === 'passed') {
                 // A main commit sharing a formal release version is not that
                 // release and cannot yield a verified_hosts record for it.
-                if (!row.suffix) passed.add(row.package + "==" + row.version)
+                if (row.suffix !== ' (main)') passed.add(row.package + "==" + row.version)
               } else if (row.required) {
                 core.setFailed('Required host did not pass (' + status + ') for ' + name)
               }

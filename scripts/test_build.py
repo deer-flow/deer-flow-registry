@@ -180,11 +180,11 @@ class RequiredHostValidationTest(unittest.TestCase):
         entries = build.read_entries()
         entry = next(e for e in entries if e["kind"] == "extension")
         version = next(iter(entry["compatibility"]))
-        for claims in ["current-main", ["2.3.0-dev"], ["main"], ["2.2.0", "2.2.0"], [1]]:
+        for claims in ["current-main", ["2.3.0-dev"], ["main"], ["dev:abc"], ["2.2.0", "2.2.0"], [1]]:
             candidate = copy.deepcopy(entry)
             candidate["compatibility"][version]["required_hosts"] = claims
             with self.assertRaisesRegex(ValueError, "required_hosts"):
                 build.validate(candidate, "extensions")
         candidate = copy.deepcopy(entry)
-        candidate["compatibility"][version]["required_hosts"] = ["2.2.0", "current-main"]
+        candidate["compatibility"][version]["required_hosts"] = ["2.2.0", "current-main", "dev:"+"a"*40]
         build.validate(candidate, "extensions")

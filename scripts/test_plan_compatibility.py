@@ -127,3 +127,33 @@ class AdmissionPolicyTests(unittest.TestCase):
         main = {**self.stable, "suffix": " (main)", "current_main": True}
         rows = plan.plan_rows(self.wheel, {"required_hosts": ["2.2.0"]}, [self.stable, main])
         self.assertEqual([row["required"] for row in rows], [True, False])
+
+    def test_fixed_development_claim_is_included_and_main_is_advisory(self):
+        sha = "c" * 40
+        pinned = {"host_version": "2.3.0-dev", "host_ref": sha, "host_api": "0.2.13"}
+        with patch.object(plan, "development_host", return_value=pinned) as resolve:
+            hosts = plan.hosts_for_record([self.stable, self.main], {"required_hosts": ["dev:" + sha]}, include_claims=True)
+        resolve.assert_called_once_with(sha)
+        rows = plan.plan_rows(self.wheel, {"required_hosts": ["dev:" + sha]}, hosts)
+        self.assertEqual([(r["host_version"], r["required"]) for r in rows],
+            [("2.2.0", False), ("2.3.0-dev", False), ("2.3.0-dev", True)])
+        self.assertNotEqual(rows[1]["suffix"], rows[2]["suffix"])
+        self.assertIn(sha, rows[2]["suffix"])
+
+    def test_same_development_commit_is_deduplicated(self):
+        sha = "c" * 40
+        main = {**self.main, "host_ref": sha}
+        with patch.object(plan, "development_host") as resolve:
+            hosts = plan.hosts_for_record([self.stable, main], {"required_hosts": ["dev:" + sha]}, include_claims=True)
+        resolve.assert_not_called()
+        rows = plan.plan_rows(self.wheel, {"required_hosts": ["dev:" + sha]}, hosts)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(rows[1]["required"])
+
+    def test_development_pin_must_be_in_upstream_main_history(self):
+        sha = "c" * 40
+        plan.development_host.cache_clear()
+        with patch.object(plan, "fetch_json", return_value={"status": "diverged", "merge_base_commit": {"sha": "d"*40}}):
+            with self.assertRaisesRegex(ValueError, "upstream main"):
+                plan.development_host(sha)
+        plan.development_host.cache_clear()

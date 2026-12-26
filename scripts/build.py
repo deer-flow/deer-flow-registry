@@ -91,13 +91,16 @@ def validate(entry, directory):
                 required = compatibility["required_hosts"]
                 if (not isinstance(required, list) or len(required) > 10 or
                         any(not isinstance(host, str) or not re.fullmatch(
-                            r"(?:current-main|[0-9]+\.[0-9]+\.[0-9]+)", host) for host in required) or
+                            r"(?:current-main|dev:[0-9a-f]{40}|[0-9]+\.[0-9]+\.[0-9]+)", host) for host in required) or
                         len(set(required)) != len(required)):
-                    raise ValueError("required_hosts must contain unique formal versions or current-main (max 10)")
+                    raise ValueError("required_hosts must contain unique formal versions, dev:<full SHA> or current-main (max 10)")
             for host in compatibility.get("verified_hosts", []):
                 host_version = host["version"]
                 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-dev)?", host_version):
                     raise ValueError("expected a DeerFlow release or development version")
+                if "host_commit" in host and (not host_version.endswith("-dev") or
+                        not isinstance(host["host_commit"], str) or not re.fullmatch(r"[0-9a-f]{40}", host["host_commit"])):
+                    raise ValueError("host_commit must be a full SHA for a development host")
                 ci_url = https_url(host["ci_url"])
                 extension_runs = entry["repository_url"].rstrip("/") + "/actions/runs/"
                 registry_job = re.fullmatch(

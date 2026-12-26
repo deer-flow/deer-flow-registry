@@ -77,11 +77,16 @@ exact tested DeerFlow version with a passing CI result URL. A test against one
 release does not establish a version range. Compatibility records only apply
 to the matching published extension version. A development host record covers
 only the specific snapshot in its linked CI job, not a formal DeerFlow release.
+New development evidence records `host_commit` (the full tested SHA), so
+different snapshots with the same version string remain distinct.
 
 Declare mandatory admission targets for a package version using optional
-`required_hosts`: exact formal versions (without a `v` prefix) and/or
-`current-main`. For a dev-only extension, set `["current-main"]` and use
-`host_ref: main` for the DevOps version-change check. For stable support,
+`required_hosts`: exact formal versions (without a `v` prefix), `dev:<full 40-hex SHA>` in upstream main
+history, and/or `current-main`. For a dev-only extension with a reviewed
+pinned baseline, declare `dev:<SHA>` and use the same SHA in the DevOps
+version-change check; current-main remains advisory unless explicitly
+required. An extension that deliberately tracks main may instead declare
+`["current-main"]` and use `host_ref: main`. For stable support,
 declare the same formal versions that the extension's candidate CI requires.
 These two declarations must be reviewed for agreement; historical
 `verified_hosts` are evidence, not a continuing support commitment. The
@@ -119,7 +124,9 @@ URL to record compatibility for that exact extension version.
 
 Pull requests test each newly registered or modified version record against the
 latest published DeerFlow release, the current main snapshot, and any
-explicitly required older formal releases. Metadata-only changes test the
+explicitly required older formal releases or pinned development snapshots.
+Identical commits are deduplicated; distinct development commits with the same
+version are separate jobs and separate evidence. Metadata-only changes test the
 newest registered version. Discovery pins host commits for the run.
 Each package version needs at least one passing host with recordable evidence,
 and every explicitly required target must pass. Before checkout and

@@ -202,6 +202,7 @@ function showDetail(entry) {
       paragraph.append(verifiedIcon(), document.createTextNode(" · "), link(t("CI result ↗", "CI 结果 ↗"), host.ci_url));
       if (host.version.endsWith("-dev")) {
         paragraph.append(document.createTextNode(locale === "zh-CN" ? " · 仅验证 CI 使用的开发快照" : " · Verified for the development snapshot used by CI"));
+        if (host.host_commit) paragraph.append(element("code", " " + host.host_commit.slice(0, 12)));
       }
       details.append(paragraph);
     }

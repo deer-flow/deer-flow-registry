@@ -27,7 +27,10 @@ const job = (version, id, passed = true) => ({
 });
 
 test('reporter records evidence separately for every registered version', async () => {
+  const snapshotA = 'a'.repeat(40), snapshotB = 'b'.repeat(40);
   const jobs = [job('0.1.0', 10), job('0.1.1', 11), job('0.1.2', 12),
+    {...job('0.1.1',14),name:'demo==0.1.1 on DeerFlow 2.3.0-dev (commit '+snapshotA+')'},
+    {...job('0.1.1',15),name:'demo==0.1.1 on DeerFlow 2.3.0-dev (commit '+snapshotB+')'},
     {...job('0.1.1', 13), name:'demo==0.1.1 on DeerFlow 2.3.0-dev', steps:[
       {name:'Host API requirement not applicable', conclusion:'success'},
       {name:'Install the published wheel and run offline integration', conclusion:'skipped'},
@@ -78,7 +81,9 @@ test('reporter records evidence separately for every registered version', async 
   const actual = JSON.parse(Buffer.from(commit.fileChanges.additions[0].contents, 'base64')).compatibility;
   assert.deepEqual(actual, {
     '0.1.0': {verified_hosts: [{version: '2.2.0', ci_url: runsUrl + '10'}]},
-    '0.1.1': {verified_hosts: [{version: '2.2.0', ci_url: runsUrl + '11'}]},
+    '0.1.1': {verified_hosts: [{version: '2.2.0', ci_url: runsUrl + '11'},
+      {version:'2.3.0-dev',ci_url:runsUrl+'14',host_commit:snapshotA},
+      {version:'2.3.0-dev',ci_url:runsUrl+'15',host_commit:snapshotB}]},
   });
 });
 

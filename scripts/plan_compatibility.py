@@ -106,6 +106,23 @@ def formal_host(version):
 
 
 @lru_cache(maxsize=32)
+def development_host(ref):
+    if not re.fullmatch(r"[0-9a-f]{40}", ref):
+        raise ValueError("development baseline requires a full commit SHA")
+    # Only accept a commit in the official upstream main history, never an
+    # arbitrary commit from a fork sharing the same GitHub network.
+    comparison = fetch_json(f"{UPSTREAM}/compare/{ref}...main?per_page=1")
+    if comparison["status"] not in {"ahead", "identical"} or comparison["merge_base_commit"]["sha"] != ref:
+        raise ValueError(f"{ref}: development baseline must be in upstream main history")
+    url = f"https://raw.githubusercontent.com/bytedance/deer-flow/{ref}/backend/pyproject.toml"
+    with urlopen(url, timeout=25) as response:
+        version = tomllib.load(response)["project"]["version"]
+    if not re.fullmatch(VERSION + "-dev", version):
+        raise ValueError("pinned development baseline must identify a -dev host; use a formal version otherwise")
+    return {"host_version": version, "host_ref": ref}
+
+
+@lru_cache(maxsize=32)
 def host_api(ref):
     url = f"https://raw.githubusercontent.com/bytedance/deer-flow/{ref}/backend/packages/extension-api/pyproject.toml"
     with urlopen(url, timeout=25) as response:
@@ -122,6 +139,15 @@ def hosts_for_record(hosts, record, *, include_claims):
             if claim == "current-main":
                 if not any(host.get("current_main") for host in result):
                     raise ValueError("required current-main target was not resolved")
+            elif claim.startswith("dev:"):
+                ref = claim.removeprefix("dev:")
+                if not re.fullmatch(r"[0-9a-f]{40}", ref):
+                    raise ValueError("development baseline requires a full commit SHA")
+                matches = [host for host in result if host["host_ref"] == ref]
+                if matches and not all(host["host_version"].endswith("-dev") for host in matches):
+                    raise ValueError("pinned development baseline must identify a -dev host")
+                if not matches:
+                    result.append(development_host(ref))
             elif not any(host["host_version"] == claim and not host.get("suffix") for host in result):
                 result.append(formal_host(claim))
     return result
@@ -134,12 +160,15 @@ def plan_rows(wheel, record, hosts):
     for host in hosts:
         required = (host["host_version"] in declared and not host.get("suffix")) or (
             "current-main" in declared and host.get("current_main", False)
-        )
+        ) or ("dev:" + host["host_ref"] in declared and host["host_version"].endswith("-dev"))
         if "requires_deerflow" in record and not host.get("suffix") and not host["host_version"].endswith("-dev"):
             required |= SpecifierSet(record["requires_deerflow"]).contains(host["host_version"])
         api = host.get("host_api") or host_api(host["host_ref"])
         applicable = all(SpecifierSet(spec).contains(api, prereleases=True) for spec in requirements)
-        rows.append({**wheel, **host, "host_api": api, "required": bool(required), "applicable": applicable})
+        row = {**wheel, **host, "host_api": api, "required": bool(required), "applicable": applicable}
+        if host["host_version"].endswith("-dev"):
+            row["suffix"] = " (commit " + host["host_ref"] + ")"
+        rows.append(row)
     return rows
 
 
