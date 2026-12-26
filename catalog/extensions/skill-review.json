@@ -15,6 +15,13 @@
     "manifest_path": "deerflow_extension_skill_review/deerflow-extension.json"
   },
   "compatibility": {
-    "0.1.0": {}
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/51888650046/job/160424724154"
+        }
+      ]
+    }
   }
 }
