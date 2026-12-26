@@ -94,17 +94,13 @@ missing verified hosts to the changed extension JSON files in a single commit.
 Existing evidence, other package versions and declared ranges are preserved.
 The commit requires the tested head SHA. For forks or blocked writes, use the
 suggested records in the comment. Failed tests never count as verification.
-The active reporting job has no checkout and never executes extension code.
+The reporting job never executes extension code. It checks out only its trusted
+default-branch workflow revision to load the verifier, never the pull request
+or extension. Automatic writeback is restricted to pure catalog-entry PRs.
+The job uses its existing repository-scoped `GITHUB_TOKEN`, with `checks: write`
+for the evidence check; no additional App or PAT credentials are required.
 
-**Proposed report-only verification (draft).** The workflow in
-[`docs/examples/compatibility-report-with-evidence-check.yml`](docs/examples/compatibility-report-with-evidence-check.yml)
-is a reviewable replacement for `.github/workflows/compatibility-report.yml`,
-not an active workflow. It requires the repository's workflow-edit permission
-to activate, and adds only `checks: write` to the report job's existing
-permissions (no additional App or PAT credentials). The proposed job checks
-out only its trusted default-branch workflow revision to load the verifier,
-never the pull request or extension. It automatically commits only pure
-catalog-entry PRs. After a writeback, it
+After a writeback, the reporting job
 reads the exact new commit and its catalog JSON through the GitHub API,
 requires the tested head as its sole parent, and checks that only the
 verified hosts from successful integration jobs were appended. A distinct
