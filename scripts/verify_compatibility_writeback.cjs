@@ -40,7 +40,9 @@ function verifyWriteback({testedHead, newHead, commit, before, after, verified})
     let changed = false;
     for (const [version, result] of Object.entries(evidence)) {
       assert(/^\d[0-9A-Za-z.+!-]*$/.test(version), "invalid package version");
-      const record = expected.compatibility[version] ??= {};
+      // An evidence-only commit must never register a new version.
+      if (!Object.hasOwn(expected.compatibility, version)) continue;
+      const record = expected.compatibility[version];
       const hosts = record.verified_hosts ??= [];
       for (const host of result.verified_hosts) {
         assert(HOST.test(host.version) && JOB_URL.test(host.ci_url), "invalid verified host evidence");

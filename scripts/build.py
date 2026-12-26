@@ -87,6 +87,13 @@ def validate(entry, directory):
                 raise ValueError("expected a normalized extension version")
             if "requires_deerflow" in compatibility:
                 SpecifierSet(nonempty(compatibility["requires_deerflow"], "DeerFlow version range"))
+            if "required_hosts" in compatibility:
+                required = compatibility["required_hosts"]
+                if (not isinstance(required, list) or len(required) > 10 or
+                        any(not isinstance(host, str) or not re.fullmatch(
+                            r"(?:current-main|[0-9]+\.[0-9]+\.[0-9]+)", host) for host in required) or
+                        len(set(required)) != len(required)):
+                    raise ValueError("required_hosts must contain unique formal versions or current-main (max 10)")
             for host in compatibility.get("verified_hosts", []):
                 host_version = host["version"]
                 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-dev)?", host_version):

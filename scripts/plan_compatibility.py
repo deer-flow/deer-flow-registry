@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+from functools import lru_cache
 import re
 import subprocess
 import sys
@@ -10,6 +11,8 @@ import tomllib
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
@@ -36,14 +39,18 @@ def matrix_entry(entry, requested_version):
         raise ValueError(f"{package}: compatibility CI requires a GitHub source repository")
     if requested_version:
         version = requested_version
-        if published_release(package, version, fetch=fetch_json) is None:
+        release = published_release(package, version, fetch=fetch_json)
+        if release is None:
             raise ValueError(f"{package}=={version}: no non-yanked wheel available")
     else:
         # Daily monitoring follows the version recommended by the marketplace.
         versions = registered_versions(entry, verified_only=True)
-        version = next((version for version in versions
-                        if published_release(package, version, fetch=fetch_json) is not None), None)
-        if version is None:
+        release = None
+        for version in versions:
+            release = published_release(package, version, fetch=fetch_json)
+            if release is not None:
+                break
+        if release is None:
             if versions:
                 print(f"Skipping {package}: no registered verified version has a non-yanked wheel (not tested)", file=sys.stderr)
             return None
@@ -52,6 +59,13 @@ def matrix_entry(entry, requested_version):
         "version": version,
         "repository": url.path.strip("/"),
         "source_tag": "v" + version,
+        # Only unconditional API constraints can prove incompatibility. A
+        # marker-dependent requirement must go through the actual install.
+        "extension_api_requirements": [
+            str(dep.specifier) for dep in map(Requirement, release["info"].get("requires_dist") or [])
+            if canonicalize_name(dep.name) == "deerflow-extension-api" and dep.marker is None
+            and dep.specifier
+        ],
     }
 
 
@@ -73,11 +87,60 @@ def discover_hosts(*, monitor=False):
     if not re.fullmatch(VERSION + "(?:-dev)?", version):
         raise ValueError(f"Unexpected main version: {version}")
     if version.endswith("-dev") or (monitor and commit != stable):
-        main = {"host_version": version, "host_ref": commit}
+        main = {"host_version": version, "host_ref": commit, "current_main": True}
         if version == tag[1:]:
             main["suffix"] = " (main)"
         hosts.append(main)
+    elif commit == stable:
+        hosts[0]["current_main"] = True
     return hosts
+
+
+@lru_cache(maxsize=32)
+def formal_host(version):
+    tag = "v" + version
+    release = fetch_json(f"{UPSTREAM}/releases/tags/{tag}")
+    if release["draft"] or release["prerelease"] or release["tag_name"] != tag:
+        raise ValueError(f"{version}: required host must be a formal DeerFlow release")
+    return {"host_version": version, "host_ref": fetch_json(f"{UPSTREAM}/commits/{tag}")["sha"]}
+
+
+@lru_cache(maxsize=32)
+def host_api(ref):
+    url = f"https://raw.githubusercontent.com/bytedance/deer-flow/{ref}/backend/packages/extension-api/pyproject.toml"
+    with urlopen(url, timeout=25) as response:
+        metadata = tomllib.load(response)["project"]
+    if metadata["name"] != "deerflow-extension-api":
+        raise ValueError("Unexpected host extension API package")
+    return str(Version(metadata["version"]))
+
+
+def hosts_for_record(hosts, record, *, include_claims):
+    result = list(hosts)
+    if include_claims:
+        for claim in record.get("required_hosts", []):
+            if claim == "current-main":
+                if not any(host.get("current_main") for host in result):
+                    raise ValueError("required current-main target was not resolved")
+            elif not any(host["host_version"] == claim and not host.get("suffix") for host in result):
+                result.append(formal_host(claim))
+    return result
+
+
+def plan_rows(wheel, record, hosts):
+    declared = set(record.get("required_hosts", []))
+    requirements = wheel.get("extension_api_requirements", [])
+    rows = []
+    for host in hosts:
+        required = (host["host_version"] in declared and not host.get("suffix")) or (
+            "current-main" in declared and host.get("current_main", False)
+        )
+        if "requires_deerflow" in record and not host.get("suffix") and not host["host_version"].endswith("-dev"):
+            required |= SpecifierSet(record["requires_deerflow"]).contains(host["host_version"])
+        api = host.get("host_api") or host_api(host["host_ref"])
+        applicable = all(SpecifierSet(spec).contains(api, prereleases=True) for spec in requirements)
+        rows.append({**wheel, **host, "host_api": api, "required": bool(required), "applicable": applicable})
+    return rows
 
 
 def versions_changed(previous, entry):
@@ -140,7 +203,7 @@ def main():
     if not version:
         if args.host_commit:
             parser.error("--host-commit requires --host")
-        hosts = discover_hosts(monitor=not args.base)
+        hosts = discover_hosts(monitor=True)
     elif version.endswith("-dev"):
         if not re.fullmatch(r"[0-9a-f]{40}", args.host_commit):
             parser.error("development versions require a full host commit")
@@ -148,12 +211,7 @@ def main():
     else:
         if args.host_commit:
             parser.error("--host-commit is only for development versions")
-        host_ref = "v" + version
-        release = fetch_json(f"https://api.github.com/repos/bytedance/deer-flow/releases/tags/{host_ref}")
-        if release["prerelease"] or release["draft"] or release["tag_name"] != host_ref:
-            parser.error("--host requires a formal DeerFlow release")
-
-        hosts = [{"host_version": version, "host_ref": host_ref}]
+        hosts = [formal_host(version)]
 
     if selectors:
         matches = (select_entries(entries, selector)[0] for selector in selectors)
@@ -169,12 +227,8 @@ def main():
         if wheel is None:
             continue
         record = entry.get("compatibility", {}).get(wheel["version"], {})
-        claimed = {item["version"] for item in record.get("verified_hosts", [])}
-        for host in hosts:
-            required = host["host_version"] in claimed
-            if "requires_deerflow" in record:
-                required |= SpecifierSet(record["requires_deerflow"]).contains(host["host_version"], prereleases=True)
-            include.append({**wheel, **host, "required": required})
+        selected_hosts = hosts_for_record(hosts, record, include_claims=not args.host)
+        include.extend(plan_rows(wheel, record, selected_hosts))
     if not include:
         print("empty=true")
     else:

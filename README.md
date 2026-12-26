@@ -56,15 +56,17 @@ Entries without manifests retain their existing shape. The build rejects duplica
 namespaces so a client can associate each Gateway result with a single listing.
 
 Each extension registers published versions by adding keys to its
-`compatibility` object. A new release is not registered automatically by
-publishing to PyPI. Open a Registry PR to add its exact version (an empty
-object is sufficient to request verification). Preserve older records:
+`compatibility` object. Publishing to PyPI alone does not admit a release. For organization-hosted
+extensions, DevOps detects matching PyPI wheels and GitHub Releases and
+opens a draft Registry PR; external maintainers may open a PR directly.
+Register the exact version (an empty object is sufficient to request
+verification). Preserve older records:
 
 ```json
 {
   "compatibility": {
     "0.1.0": { "verified_hosts": [{ "version": "2.2.0", "ci_url": "https://github.com/OWNER/REPO/actions/runs/RUN_ID" }] },
-    "0.1.1": {}
+    "0.1.1": { "required_hosts": ["2.2.0", "current-main"] }
   }
 }
 ```
@@ -75,6 +77,18 @@ exact tested DeerFlow version with a passing CI result URL. A test against one
 release does not establish a version range. Compatibility records only apply
 to the matching published extension version. A development host record covers
 only the specific snapshot in its linked CI job, not a formal DeerFlow release.
+
+Declare mandatory admission targets for a package version using optional
+`required_hosts`: exact formal versions (without a `v` prefix) and/or
+`current-main`. For a dev-only extension, set `["current-main"]` and use
+`host_ref: main` for the DevOps version-change check. For stable support,
+declare the same formal versions that the extension's candidate CI requires.
+These two declarations must be reviewed for agreement; historical
+`verified_hosts` are evidence, not a continuing support commitment. The
+existing `requires_deerflow` range also requires any planned formal releases it covers.
+An older explicitly required formal host is included even when it is not
+the latest. Required hosts must pass; optional incompatible hosts are
+reported separately. Never infer a claimed range from a successful test.
 
 The generated catalog preserves the registered history and adds two summaries:
 `latest_stable_release` is the newest registered non-prerelease with a
@@ -104,11 +118,16 @@ URL to record compatibility for that exact extension version.
 ### Automatic compatibility reports
 
 Pull requests test each newly registered or modified version record against the
-latest published DeerFlow release and the current main snapshot when its version
-ends in `-dev`. Metadata-only changes test the newest registered version.
-Discovery pins both commits for the run. Each tested package version needs
-at least one passing host. A failed check on a tested host covered by its
-declared range or verified list also fails the verdict. Deletions need no tests.
+latest published DeerFlow release, the current main snapshot, and any
+explicitly required older formal releases. Metadata-only changes test the
+newest registered version. Discovery pins host commits for the run.
+Each package version needs at least one passing host with recordable evidence,
+and every explicitly required target must pass. Before checkout and
+installation, the planner compares the wheel's unconditional Extension API
+requirements against the API version at each exact host commit. A proven
+mismatch is `not_applicable`, not a failure or verification; a required
+`not_applicable` target still blocks admission. Marker-dependent requirements
+are checked by the actual install. Deletions need no tests.
 Leave the manual host version blank to use the same discovery.
 
 A separate default-branch workflow reads GitHub job and step results and
@@ -156,8 +175,8 @@ The tests come from the extension's matching release tag.
 Open the run summary for individual job links. The verdict job uploads
 `compat-status.json` for 30 days on scheduled and manual runs, including
 failed verdicts. Each result records the package version, host revision,
-required flag, job URL and status (`passed`, `failed`, `setup_failed` or
-`missing`). A failed install or test needs investigation before attributing
+required flag, job URL and status (`passed`, `failed`, `setup_failed`,
+`missing` or `not_applicable`). A failed install or test needs investigation before attributing
 it to the host. An optional failure can coexist with a passing verdict when
 the extension passes on another host. The monitor does not modify listings
 or open upstream issues.

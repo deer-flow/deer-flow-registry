@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {createRequire} from 'node:module';
+const {verifyWriteback} = createRequire(import.meta.url)('./verify_compatibility_writeback.cjs');
 import {test} from 'node:test';
 
 // Run the actual github-script blocks without calling GitHub or writing files.
@@ -25,10 +27,15 @@ const job = (version, id, passed = true) => ({
 });
 
 test('reporter records evidence separately for every registered version', async () => {
-  const jobs = [job('0.1.0', 10), job('0.1.1', 11), job('0.1.2', 12)];
+  const jobs = [job('0.1.0', 10), job('0.1.1', 11), job('0.1.2', 12),
+    {...job('0.1.1', 13), name:'demo==0.1.1 on DeerFlow 2.3.0-dev', steps:[
+      {name:'Host API requirement not applicable', conclusion:'success'},
+      {name:'Install the published wheel and run offline integration', conclusion:'skipped'},
+    ]}];
   const repoId = 1;
   const source = {id: repoId, owner: {login: repo.owner}};
-  const pr = {number: 20, head: {sha: 'a', repo: source, ref: 'test'}, base: {ref: 'main'}};
+  const oldSha = 'a'.repeat(40), newSha = 'b'.repeat(40);
+  const pr = {number: 20, head: {sha: oldSha, repo: source, ref: 'test'}, base: {ref: 'main'}};
   const entry = {
     kind: 'extension', distribution: {type: 'pypi', package: 'demo'},
     compatibility: {'0.1.0': {}, '0.1.1': {}},
@@ -36,23 +43,38 @@ test('reporter records evidence separately for every registered version', async 
   const rest = {
     pulls: {list: async () => ({data: [pr]}), listFiles: async () => [{filename: 'catalog/extensions/demo.json', status: 'modified'}]},
     actions: {listJobsForWorkflowRun: async () => jobs},
-    repos: {getContent: async () => ({data: {type: 'file', encoding: 'base64', content: Buffer.from(JSON.stringify(entry)).toString('base64')}})},
-    issues: {listComments: async () => [], createComment: async () => {}},
+    repos: {
+      getContent: async ({ref}) => ({data: {type: 'file', encoding: 'base64',
+        content: ref === newSha ? commit.fileChanges.additions[0].contents : Buffer.from(JSON.stringify(entry)).toString('base64')}}),
+      getCommit: async () => ({data:{sha:newSha,parents:[{sha:oldSha}],files:[{filename:'catalog/extensions/demo.json',status:'modified'}]}}),
+    },
+    checks: {create: async args => { check = args; }},
+    issues: {listComments: async () => [], createComment: async args => { comment = args.body; }},
   };
-  let commit;
+  let commit, check, comment;
   const context = {
     repo, payload: {repository: {id: repoId, default_branch: 'main'}, workflow_run: {
-      id: 1, head_repository: source, head_sha: 'a', head_branch: 'test',
+      id: 1, head_repository: source, head_sha: oldSha, head_branch: 'test',
       conclusion: 'success', html_url: 'https://example.org/run',
     }},
   };
   await vm.runInNewContext(script('compatibility-report.yml'), {
-    context, Buffer, process: {env: {GITHUB_SERVER_URL: 'https://github.com'}},
+    context, Buffer, structuredClone, process: {env: {GITHUB_SERVER_URL: 'https://github.com',GITHUB_WORKSPACE:'/test'}},
+    require: () => ({verifyWriteback: args => {
+      const clone = value => JSON.parse(JSON.stringify(value));
+      return verifyWriteback({...args,commit:clone(args.commit),
+        before:new Map([...args.before].map(([k,v])=>[k,clone(v)])),
+        after:new Map([...args.after].map(([k,v])=>[k,clone(v)])),
+        verified:new Map([...args.verified].map(([k,v])=>[k,clone(v)]))});
+    }}),
     github: {rest, paginate: async (fn, args) => fn(args), graphql: async (_, args) => {
       commit = args.input;
-      return {createCommitOnBranch: {commit: {url: 'https://example.org/commit'}}};
-    }}, core: {warning: message => { throw Error(message); }},
+      return {createCommitOnBranch: {commit: {oid:newSha,url: 'https://example.org/commit'}}};
+    }}, core: {warning: message => { throw Error(message); },setFailed:message=>{throw Error(message)}},
   });
+  assert.equal(check.conclusion,'success');
+  assert.equal(check.head_sha,newSha);
+  assert.match(comment,/Not applicable/);
   const actual = JSON.parse(Buffer.from(commit.fileChanges.additions[0].contents, 'base64')).compatibility;
   assert.deepEqual(actual, {
     '0.1.0': {verified_hosts: [{version: '2.2.0', ci_url: runsUrl + '10'}]},
@@ -76,4 +98,29 @@ test('one successfully tested version cannot satisfy another version with no pas
     require: () => ({writeFileSync() {}}),
   });
   assert.match(failed.join('\n'), /demo==0\.1\.1/);
+});
+
+test('not applicable is not passing evidence and required not applicable fails admission', async () => {
+  for (const required of [false, true]) {
+    const skipped = {...job('0.1.0', 10), steps: [
+      {name:'Host API requirement not applicable', conclusion:'success'},
+      {name:'Install the published wheel and run offline integration', conclusion:'skipped'},
+    ]}
+    const passing = {...job('0.1.0', 11), name:'demo==0.1.0 on DeerFlow 2.3.0-dev'}
+    const expected = [
+      {package:'demo',version:'0.1.0',host_version:'2.2.0',host_ref:'a',required,applicable:false},
+      {package:'demo',version:'0.1.0',host_version:'2.3.0-dev',host_ref:'b',required:false,applicable:true},
+    ];
+    const failed = [];
+    let report;
+    const summary = {addHeading(){return this;},addRaw(){return this;},addTable(){return this;},async write(){}};
+    await vm.runInNewContext(script('released-extension-compatibility.yml'), {
+      context:{repo,runId:1},process:{env:{MATRIX:JSON.stringify({include:expected}),GITHUB_RUN_ATTEMPT:'1'}},
+      github:{rest:{actions:{listJobsForWorkflowRun:async()=>[skipped,passing]}},paginate:async fn=>fn()},
+      core:{summary,setFailed:message=>failed.push(message)},require:()=>({writeFileSync:(_,data)=>{report=JSON.parse(data)}}),
+    });
+    assert.equal(report.results[0].status,'not_applicable');
+    assert.equal(report.results[1].status,'passed');
+    assert.equal(failed.length, required ? 1 : 0);
+  }
 });

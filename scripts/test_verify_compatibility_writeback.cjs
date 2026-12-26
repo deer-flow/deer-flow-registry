@@ -41,3 +41,11 @@ test("rejects no-op writeback and unrecognized package", () => {
   const x=fixture();x.after.set(x.path,structuredClone(x.before.get(x.path)));assert.throws(()=>verifyWriteback(x));
   const y=fixture();y.verified.clear();assert.throws(()=>verifyWriteback(y));
 });
+
+test("does not register a version inferred from extra passing job evidence", () => {
+  const x=fixture();
+  x.verified.get("demo")["9.9.9"] = x.verified.get("demo")["0.2.0"];
+  assert.equal(verifyWriteback(x), 1);
+  x.after.get(x.path).compatibility["9.9.9"] = structuredClone(x.after.get(x.path).compatibility["0.2.0"]);
+  assert.throws(()=>verifyWriteback(x));
+});

@@ -50,15 +50,18 @@ jobs:
               '| Extension | PyPI | DeerFlow | Result |', '| --- | --- | --- | --- |']
             const records = new Map()
             for (const job of jobs) {
-              const match = /^([a-z0-9-]+)==([0-9][a-zA-Z0-9.+!-]*) on DeerFlow (\d+\.\d+\.\d+(?:-dev)?)$/.exec(job.name)
+              const match = /^([a-z0-9-]+)==([0-9][a-zA-Z0-9.+!-]*) on DeerFlow (\d+\.\d+\.\d+(?:-dev)?)( \(main\))?$/.exec(job.name)
               if (!match) continue
-              const [, pkg, version, host] = match
+              const [, pkg, version, host, mainSuffix] = match
               const test = job.steps?.find(step => step.name === 'Install the published wheel and run offline integration')
               const passed = job.conclusion === 'success' && test?.conclusion === 'success'
               const link = process.env.GITHUB_SERVER_URL + '/' + repo.owner + '/' + repo.repo + '/actions/runs/' + run.id + '/job/' + job.id
-              const status = passed ? '✅ Verified' : '❌ Failed'
-              lines.push('| ' + [pkg, version, host, '[' + status + '](' + link + ')'].join(' | ') + ' |')
-              if (passed) {
+              const notApplicable = job.steps?.find(step => step.name === 'Host API requirement not applicable')
+              const status = passed ? '✅ Verified' :
+                notApplicable?.conclusion === 'success' && test?.conclusion === 'skipped' ? 'Not applicable' : '❌ Failed'
+              lines.push('| ' + [pkg, version, host + (mainSuffix || ''), '[' + status + '](' + link + ')'].join(' | ') + ' |')
+              // A development main commit sharing a formal version is not that release.
+              if (passed && !mainSuffix) {
                 if (!records.has(pkg)) records.set(pkg, {})
                 const evidence = records.get(pkg)[version] ??= { verified_hosts: [] }
                 evidence.verified_hosts.push({ version: host, ci_url: link })
