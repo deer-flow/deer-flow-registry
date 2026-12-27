@@ -28,7 +28,15 @@ const job = (version, id, passed = true) => ({
 
 test('reporter records evidence separately for every registered version', async () => {
   const snapshotA = 'a'.repeat(40), snapshotB = 'b'.repeat(40);
-  const jobs = [job('0.1.0', 10), job('0.1.1', 11), job('0.1.2', 12),
+  const jobs = [job('0.1.0', 10), job('0.1.1', 11), {...job('0.1.2', 12, false),steps:[
+      {name:'Install the published wheel',conclusion:'failure'},
+      {name:'Install the published wheel and run offline integration',conclusion:'skipped'},
+    ]},
+    {...job('0.1.3', 16, false),steps:[
+      {name:'Install the published wheel',conclusion:'success'},
+      {name:'Install the published wheel and run offline integration',conclusion:'failure'},
+    ]},
+    job('0.1.4',17),
     {...job('0.1.1',14),name:'demo==0.1.1 on DeerFlow 2.3.0-dev (commit '+snapshotA+')'},
     {...job('0.1.1',15),name:'demo==0.1.1 on DeerFlow 2.3.0-dev (commit '+snapshotB+')'},
     {...job('0.1.1', 13), name:'demo==0.1.1 on DeerFlow 2.3.0-dev', steps:[
@@ -78,6 +86,8 @@ test('reporter records evidence separately for every registered version', async 
   assert.equal(check.conclusion,'success');
   assert.equal(check.head_sha,newSha);
   assert.match(comment,/Not applicable/);
+  assert.match(comment,/Dependency installation failed/);
+  assert.match(comment,/Offline integration failed/);
   const actual = JSON.parse(Buffer.from(commit.fileChanges.additions[0].contents, 'base64')).compatibility;
   assert.deepEqual(actual, {
     '0.1.0': {verified_hosts: [{version: '2.2.0', ci_url: runsUrl + '10'}]},
@@ -150,4 +160,29 @@ test('successful planner with malformed matrix still fails without fabricating a
     require:()=>({writeFileSync(){throw new Error('no false report')}}),
   });
   assert.match(failed.join(' '), /invalid or empty matrix/);
+});
+
+test('verdict distinguishes dependency installation and offline integration failures', async () => {
+  const install = conclusion => ({name:'Install the published wheel',conclusion});
+  const integration = conclusion => ({name:'Install the published wheel and run offline integration',conclusion});
+  const jobs = [
+    {...job('0.1.0',10,false),steps:[install('failure'),integration('skipped')]},
+    {...job('0.1.1',11,false),steps:[install('success'),integration('failure')]},
+    {...job('0.1.2',12,false),steps:[install('skipped'),integration('skipped')]},
+    {...job('0.1.3',13),steps:[install('success'),integration('success')]},
+  ];
+  const expected = ['0.1.0','0.1.1','0.1.2','0.1.3'].map(version=>({
+    package:'demo',version,host_version:'2.2.0',host_ref:'abc',required:true,applicable:true
+  }));
+  let report;
+  const summary = {addHeading(){return this;},addRaw(){return this;},addTable(){return this;},async write(){}};
+  await vm.runInNewContext(script('released-extension-compatibility.yml'), {
+    context:{repo,runId:1},process:{env:{MATRIX_RESULT:'success',MATRIX:JSON.stringify({include:expected}),GITHUB_RUN_ATTEMPT:'1'}},
+    github:{rest:{actions:{listJobsForWorkflowRun:async()=>jobs}},paginate:async fn=>fn()},
+    core:{summary,setFailed(){},setOutput(){}},require:()=>({writeFileSync:(_,data)=>{report=JSON.parse(data)}}),
+  });
+  assert.deepEqual(report.results.map(({status,failure_stage})=>[status,failure_stage]), [
+    ['failed','dependency_install'],['failed','offline_integration'],
+    ['setup_failed','setup'],['passed',null]
+  ]);
 });

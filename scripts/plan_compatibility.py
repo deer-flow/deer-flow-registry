@@ -149,8 +149,15 @@ def hosts_for_record(hosts, record, *, include_claims):
     return result
 
 
-def plan_rows(wheel, record, hosts):
+def plan_rows(wheel, record, hosts, *, legacy_monitor=False):
     declared = set(record.get("required_hosts", []))
+    # Legacy evidence preserves regression monitoring only. It never becomes
+    # an admission claim, and an explicit declaration (including []) wins.
+    legacy_versions = (
+        {item["version"] for item in record.get("verified_hosts", [])}
+        if legacy_monitor and "required_hosts" not in record and "requires_deerflow" not in record
+        else set()
+    )
     requirements = wheel.get("extension_api_requirements", [])
     rows = []
     for host in hosts:
@@ -159,9 +166,13 @@ def plan_rows(wheel, record, hosts):
         ) or ("dev:" + host["host_ref"] in declared and host["host_version"].endswith("-dev"))
         if "requires_deerflow" in record and not host.get("suffix") and not host["host_version"].endswith("-dev"):
             required |= SpecifierSet(record["requires_deerflow"]).contains(host["host_version"])
+        required_source = "declared" if required else None
+        if not required and host["host_version"] in legacy_versions and not host.get("suffix"):
+            required = True
+            required_source = "legacy_monitor"
         api = host.get("host_api") or host_api(host["host_ref"])
         applicable = all(SpecifierSet(spec).contains(api, prereleases=True) for spec in requirements)
-        row = {**wheel, **host, "host_api": api, "required": bool(required), "applicable": applicable}
+        row = {**wheel, **host, "host_api": api, "required": bool(required), "required_source": required_source, "applicable": applicable}
         if host["host_version"].endswith("-dev"):
             row["suffix"] = " (commit " + host["host_ref"] + ")"
         rows.append(row)
@@ -253,7 +264,7 @@ def main():
             continue
         record = entry.get("compatibility", {}).get(wheel["version"], {})
         selected_hosts = hosts_for_record(hosts, record, include_claims=not args.host)
-        include.extend(plan_rows(wheel, record, selected_hosts))
+        include.extend(plan_rows(wheel, record, selected_hosts, legacy_monitor=not args.base))
     if not include:
         print("empty=true")
     else:

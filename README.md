@@ -60,7 +60,9 @@ Each extension registers published versions by adding keys to its
 extensions, DevOps detects matching PyPI wheels and GitHub Releases and
 opens a draft Registry PR; external maintainers may open a PR directly.
 Register the exact version (an empty object is sufficient to request
-verification). Preserve older records:
+verification). New registrations should declare the intended required hosts
+for maintainer review; existing automated drafts can still request verification
+with an empty record. Preserve older records:
 
 ```json
 {
@@ -94,6 +96,15 @@ existing `requires_deerflow` range also requires any planned formal releases it 
 An older explicitly required formal host is included even when it is not
 the latest. Required hosts must pass; optional incompatible hosts are
 reported separately. Never infer a claimed range from a successful test.
+
+During the transition, scheduled and manual monitoring preserve the old
+required checks for previously verified host versions when a record has neither
+`required_hosts` nor `requires_deerflow`. Report rows identify this as
+`required_source: "legacy_monitor"`, not a formal support declaration or new
+registration admission requirement. An explicit declaration (including an empty
+list) replaces the fallback. A previous formal release check never implies that
+an untagged main commit with the same version is required. Maintainers can
+migrate existing records gradually after reviewing their actual support targets.
 
 The generated catalog preserves the registered history and adds two summaries:
 `latest_stable_release` is the newest registered non-prerelease with a
@@ -134,7 +145,9 @@ installation, the planner compares the wheel's unconditional Extension API
 requirements against the API version at each exact host commit. A proven
 mismatch is `not_applicable`, not a failure or verification; a required
 `not_applicable` target still blocks admission. Marker-dependent requirements
-are checked by the actual install. Deletions need no tests.
+are checked by the actual install. The monitor report includes `failure_stage`
+to distinguish dependency installation, offline integration, host/setup failures
+and missing jobs, without changing existing result status values. Deletions need no tests.
 Leave the manual host version blank to use the same discovery.
 
 A separate default-branch workflow reads GitHub job and step results and

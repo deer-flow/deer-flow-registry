@@ -112,6 +112,16 @@ jobs:
           for package in ("deerflow-harness", "deerflow-extension-api"):
               print(f"{package}=={version(package)}")
           PY
+      - name: Install the published wheel
+        if: matrix.applicable
+        run: |
+          python="$GITHUB_WORKSPACE/host/backend/.venv/bin/python"
+          if ! uv pip install --python "$python" --constraint "$RUNNER_TEMP/host-constraints.txt" --only-binary "$PACKAGE" "$PACKAGE==$VERSION"; then
+            echo "COMPATIBILITY_RESULT=dependency-install-failed"
+            echo "$PACKAGE==$VERSION on DeerFlow $HOST_VERSION: **dependency-install-failed**" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      # Keep this step name stable: the trusted writeback workflow checks it.
       - name: Install the published wheel and run offline integration
         if: matrix.applicable
         id: compatibility
@@ -119,21 +129,19 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/host/backend
         run: |
           python="$GITHUB_WORKSPACE/host/backend/.venv/bin/python"
-          result=dependency-install-failed
-          if uv pip install --python "$python" --constraint "$RUNNER_TEMP/host-constraints.txt" --only-binary "$PACKAGE" "$PACKAGE==$VERSION"; then
-            stage="$GITHUB_WORKSPACE/extension-tests"
-            mkdir "$stage"
-            cp -R extension-source/tests "$stage/"
-            cp extension-source/pyproject.toml "$stage/"
-            # Some suites validate the documented configuration and installer.
-            for file in README.md install.sh; do
-              if [ -f "extension-source/$file" ]; then
-                cp "extension-source/$file" "$stage/"
-              fi
-            done
-            # Some tests inspect package files relative to the test checkout.
-            # Expose the installed wheel files there without copying source.
-            "$python" - "$stage" <<'PY'
+          stage="$GITHUB_WORKSPACE/extension-tests"
+          mkdir "$stage"
+          cp -R extension-source/tests "$stage/"
+          cp extension-source/pyproject.toml "$stage/"
+          # Some suites validate the documented configuration and installer.
+          for file in README.md install.sh; do
+            if [ -f "extension-source/$file" ]; then
+              cp "extension-source/$file" "$stage/"
+            fi
+          done
+          # Some tests inspect package files relative to the test checkout.
+          # Expose the installed wheel files there without copying source.
+          "$python" - "$stage" <<'PY'
           from importlib.metadata import distribution
           import os
           from pathlib import Path
@@ -147,16 +155,15 @@ jobs:
                   source = wheel.locate_file(file).parent.resolve()
                   shutil.copytree(source, stage / file.parts[0], ignore=shutil.ignore_patterns("__pycache__"))
           PY
-            for directory in scripts examples; do
-              if [ -d "extension-source/$directory" ]; then
-                cp -R "extension-source/$directory" "$stage/"
-              fi
-            done
-            result=tests-failed
-            cd "$stage"
-            if "$python" -m pytest -q -rs tests --junitxml="$RUNNER_TEMP/compatibility.xml"; then
-              result=passed
+          for directory in scripts examples; do
+            if [ -d "extension-source/$directory" ]; then
+              cp -R "extension-source/$directory" "$stage/"
             fi
+          done
+          result=tests-failed
+          cd "$stage"
+          if "$python" -m pytest -q -rs tests --junitxml="$RUNNER_TEMP/compatibility.xml"; then
+            result=passed
           fi
           echo "COMPATIBILITY_RESULT=$result"
           echo "$PACKAGE==$VERSION on DeerFlow $HOST_VERSION: **$result**" >> "$GITHUB_STEP_SUMMARY"
@@ -195,21 +202,27 @@ jobs:
             const passed = new Set()
             const results = []
             const summary = core.summary.addHeading('Published extension compatibility')
-            const table = [['Package', 'Host', 'Commit', 'Required', 'Result']]
+            const table = [['Package', 'Host', 'Commit', 'Required', 'Result', 'Failure stage']]
             for (const row of expected) {
               const name = row.package + '==' + row.version + ' on DeerFlow ' + row.host_version + (row.suffix || '')
               const job = jobs.find(job => job.name === name)
+              const install = job?.steps.find(step => step.name === 'Install the published wheel')
               const test = job?.steps.find(step => step.name === 'Install the published wheel and run offline integration')
               const notApplicable = job?.steps.find(step => step.name === 'Host API requirement not applicable')
               const status = !job ? 'missing' :
                 row.applicable === false && notApplicable?.conclusion === 'success' && test?.conclusion === 'skipped' ? 'not_applicable' :
+                install?.conclusion === 'failure' ? 'failed' :
                 !test || test.conclusion === 'skipped' ? 'setup_failed' :
                 test.conclusion === 'success' && job.conclusion === 'success' ? 'passed' : 'failed'
               const ci_url = job?.html_url || null
-              results.push({ ...row, status, ci_url })
+              const failure_stage = status === 'passed' || status === 'not_applicable' ? null :
+                status === 'missing' ? 'missing_job' :
+                install?.conclusion === 'failure' ? 'dependency_install' :
+                status === 'setup_failed' ? 'setup' : 'offline_integration'
+              results.push({ ...row, status, failure_stage, ci_url })
               table.push([row.package + '==' + row.version, row.host_version + (row.suffix || ''),
-                row.host_ref.slice(0, 12), row.required ? 'yes' : 'no',
-                ci_url ? '<a href="' + ci_url + '">' + status + '</a>' : status])
+                row.host_ref.slice(0, 12), row.required ? (row.required_source || 'yes') : 'no',
+                ci_url ? '<a href="' + ci_url + '">' + status + '</a>' : status, failure_stage || '—'])
               if (status === 'passed') {
                 // A main commit sharing a formal release version is not that
                 // release and cannot yield a verified_hosts record for it.

@@ -109,6 +109,30 @@ class AdmissionPolicyTests(unittest.TestCase):
         rows = plan.plan_rows(self.wheel, {"verified_hosts": [{"version": "2.3.0-dev"}]}, [self.stable, self.main])
         self.assertFalse(rows[1]["required"])
 
+    def test_legacy_monitor_keeps_previously_verified_hosts_required(self):
+        record = {"verified_hosts": [{"version": "2.3.0-dev", "host_commit": "c"*40}]}
+        rows = plan.plan_rows(self.wheel, record, [self.stable, self.main], legacy_monitor=True)
+        self.assertEqual([(r["required"], r["required_source"]) for r in rows],
+                         [(False, None), (True, "legacy_monitor")])
+        self.assertNotIn("required_hosts", record)
+
+    def test_empty_explicit_claims_disable_legacy_monitor_fallback(self):
+        record = {"required_hosts": [], "verified_hosts": [{"version": "2.3.0-dev"}]}
+        rows = plan.plan_rows(self.wheel, record, [self.stable, self.main], legacy_monitor=True)
+        self.assertEqual([r["required"] for r in rows], [False, False])
+
+    def test_explicit_range_replaces_legacy_monitor_and_has_distinct_source(self):
+        record = {"requires_deerflow": ">=2.2.0", "verified_hosts": [{"version": "2.3.0-dev"}]}
+        rows = plan.plan_rows(self.wheel, record, [self.stable, self.main], legacy_monitor=True)
+        self.assertEqual([(r["required"], r["required_source"]) for r in rows],
+                         [(True, "declared"), (False, None)])
+
+    def test_legacy_formal_evidence_does_not_claim_same_version_main(self):
+        main = {**self.stable, "host_ref": "b", "suffix": " (main)", "current_main": True}
+        rows = plan.plan_rows(self.wheel, {"verified_hosts": [{"version": "2.2.0"}]},
+                             [self.stable, main], legacy_monitor=True)
+        self.assertEqual([r["required"] for r in rows], [True, False])
+
     def test_required_formal_release_is_resolved_even_if_not_latest(self):
         with patch.object(plan, "formal_host", return_value={"host_version":"2.1.0", "host_ref":"c", "host_api":"0.2.8"}) as formal:
             hosts = plan.hosts_for_record([self.stable, self.main], {"required_hosts": ["2.1.0"]}, include_claims=True)

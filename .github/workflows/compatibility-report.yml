@@ -53,12 +53,16 @@ jobs:
               const match = /^([a-z0-9-]+)==([0-9][a-zA-Z0-9.+!-]*) on DeerFlow (\d+\.\d+\.\d+(?:-dev)?)( \(main\)| \(commit ([0-9a-f]{40})\))?$/.exec(job.name)
               if (!match) continue
               const [, pkg, version, host, suffix, hostCommit] = match
+              const install = job.steps?.find(step => step.name === 'Install the published wheel')
               const test = job.steps?.find(step => step.name === 'Install the published wheel and run offline integration')
               const passed = job.conclusion === 'success' && test?.conclusion === 'success'
               const link = process.env.GITHUB_SERVER_URL + '/' + repo.owner + '/' + repo.repo + '/actions/runs/' + run.id + '/job/' + job.id
               const notApplicable = job.steps?.find(step => step.name === 'Host API requirement not applicable')
               const status = passed ? '✅ Verified' :
-                notApplicable?.conclusion === 'success' && test?.conclusion === 'skipped' ? 'Not applicable' : '❌ Failed'
+                notApplicable?.conclusion === 'success' && test?.conclusion === 'skipped' ? 'Not applicable' :
+                install?.conclusion === 'failure' ? '❌ Dependency installation failed' :
+                install?.conclusion === 'success' && test?.conclusion === 'failure' ? '❌ Offline integration failed' :
+                '❌ Failed'
               lines.push('| ' + [pkg, version, host + (suffix || ''), '[' + status + '](' + link + ')'].join(' | ') + ' |')
               // A development main commit sharing a formal version is not that release.
               if (passed && suffix !== ' (main)' && (!hostCommit || host.endsWith('-dev'))) {
