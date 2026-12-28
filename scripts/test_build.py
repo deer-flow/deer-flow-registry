@@ -1,8 +1,9 @@
 import io
+import json
 import unittest
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler
 
@@ -236,11 +237,61 @@ class MetadataRetryTests(unittest.TestCase):
 
     def test_rate_limit_respects_bounded_retry_after(self):
         url = "https://pypi.org/pypi/demo/0.1.0/json"
-        with patch("time.sleep") as delay, patch.object(build,"urlopen",side_effect=[
-            HTTPError(url,429,"rate limited",{"Retry-After":"120"},None),io.BytesIO(b'{"ok":true}')
+        with patch("time.sleep") as delay, patch.object(build, "urlopen", side_effect=[
+            HTTPError(url, 429, "rate limited", {"Retry-After": "9"}, None), io.BytesIO(b'{"ok":true}')
         ]):
             self.assertEqual(build.fetch_json(url), {"ok": True})
-            delay.assert_called_once_with(10)
+            delay.assert_called_once_with(9)
+        with patch("time.sleep") as delay, patch.object(build, "urlopen", side_effect=HTTPError(
+            url, 429, "rate limited", {"Retry-After": "120"}, None
+        )) as fetch, self.assertRaises(HTTPError):
+            build.fetch_json(url)
+        fetch.assert_called_once()
+        delay.assert_not_called()
+
+    def test_retry_backoff_matches_marketplace_build_policy(self):
+        url = "https://pypi.org/pypi/demo/0.1.0/json"
+        with patch("time.sleep") as delay, patch.object(build, "urlopen", side_effect=[
+            URLError(TimeoutError("TLS handshake timed out")), HTTPError(url, 503, "unavailable", {}, None),
+            io.BytesIO(b'{"ok":true}')
+        ]) as fetch:
+            self.assertEqual(build.fetch_json(url), {"ok": True})
+        self.assertEqual(delay.call_args_list, [call(2), call(4)])
+        self.assertEqual(fetch.call_count, 3)
+
+    def test_raw_rate_limit_or_retry_after_does_not_fallback(self):
+        raw = "https://raw.githubusercontent.com/owner/demo/main/deerflow-extension.json"
+        for code, headers, attempts in [(429, {}, 3), (503, {"Retry-After": "31"}, 1),
+                                       (503, {"Retry-After": "2"}, 3), (403, {}, 1)]:
+            with self.subTest(code=code, headers=headers), patch("time.sleep"), patch.object(
+                build, "urlopen", side_effect=[HTTPError(raw, code, "unavailable", headers, None)
+                                             for _ in range(attempts)]
+            ) as fetch, self.assertRaises(HTTPError):
+                build.fetch_json(raw)
+            self.assertEqual(fetch.call_count, attempts)
+            self.assertTrue(all(c.args[0].full_url == raw for c in fetch.call_args_list))
+
+    def test_invalid_json_is_not_retried(self):
+        with patch("time.sleep") as delay, patch.object(build, "urlopen", return_value=io.BytesIO(b'invalid')) as fetch:
+            with self.assertRaises(json.JSONDecodeError):
+                build.fetch_json("https://pypi.org/pypi/demo/0.1.0/json")
+        fetch.assert_called_once()
+        delay.assert_not_called()
+
+    def test_required_manifest_enrich_recovers_after_raw_outage(self):
+        import base64
+        raw = "https://raw.githubusercontent.com/owner/demo/main/deerflow-extension.json"
+        api = "https://api.github.com/repos/owner/demo/contents/deerflow-extension.json?ref=main"
+        manifest = {"id": "demo", "locales": {"en-US": {"title": "Demo", "description": "Example"}}}
+        response = {"type": "file", "encoding": "base64", "content": base64.b64encode(json.dumps(manifest).encode()).decode()}
+        entry = {"kind": "extension", "id": "owner/demo", "repository_url": "https://github.com/owner/demo",
+                 "documentation": {"manifest_path": "deerflow-extension.json"}}
+        with patch("time.sleep"), patch.object(build, "urlopen", side_effect=[
+            *[HTTPError(raw, 503, "Backend.max_conn reached", {}, None) for _ in range(3)],
+            io.BytesIO(json.dumps(response).encode())
+        ]) as fetch, patch.object(build, "extension_metadata", return_value={"latest_stable_release": None, "latest_verified_release": None}):
+            self.assertEqual(build.enrich(entry)["namespace"], "demo")
+        self.assertEqual([c.args[0].full_url for c in fetch.call_args_list], [raw, raw, raw, api])
 
     def test_no_retry_for_certificate_verification_failure(self):
         import ssl

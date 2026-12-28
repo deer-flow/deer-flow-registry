@@ -4,6 +4,7 @@ import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -176,6 +177,21 @@ def transient_fetch_error(error):
     ))
 
 
+def retry_after_seconds(headers):
+    value = headers.get("Retry-After") if headers else None
+    if not value:
+        return 0
+    try:
+        if value.isascii() and value.isdecimal():
+            return int(value)
+        date = parsedate_to_datetime(value)
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=timezone.utc)
+        return max(0, date.timestamp() - time.time())
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def request_bytes(url, accept):
     request = Request(url, headers={"Accept": accept, "User-Agent": "deer-flow-registry/1"})
     endpoint = urlsplit(url)
@@ -193,12 +209,12 @@ def request_bytes(url, accept):
         except (URLError, OSError, HTTPException) as error:
             if attempt == 2 or not transient_fetch_error(error):
                 raise
-            delay = (1, 3)[attempt]
-            if isinstance(error, HTTPError) and error.headers:
-                retry_after = error.headers.get("Retry-After", "")
-                if retry_after.isdigit() and len(retry_after) <= 5:
-                    delay = min(10, max(delay, int(retry_after)))
+            delay = (2, 4)[attempt]
             if isinstance(error, HTTPError):
+                delay = max(delay, retry_after_seconds(error.headers))
+                if delay > 30:
+                    # Never retry sooner than the server requests.
+                    raise
                 error.close()
             print(f"Transient metadata fetch failure at {endpoint.netloc}; retry {attempt + 1}/2 in {delay}s", file=sys.stderr)
             time.sleep(delay)
@@ -231,6 +247,11 @@ def fetch_bytes(url, accept="application/octet-stream"):
         fallback = github_contents_url(url)
         if not fallback or not transient_fetch_error(error):
             raise
+        # Do not treat rate limits or explicit server retry delays as outages.
+        if isinstance(error, HTTPError):
+            if error.code not in {500, 502, 503, 504} or (error.headers and error.headers.get("Retry-After")):
+                raise
+            error.close()
     # Retry the official Contents API, not arbitrary mirrors. Decode only a
     # regular file response. Tokens remain restricted to the API origin.
     print("GitHub raw metadata retries exhausted; trying Contents API at the same ref", file=sys.stderr)
@@ -350,7 +371,8 @@ def main():
         print(f"Validated {len(entries)} catalog entries.")
         return
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    # Keep concurrent public metadata requests modest to avoid Raw overload.
+    with ThreadPoolExecutor(max_workers=3) as pool:
         entries = list(pool.map(enrich, entries))
     check_namespaces(entries)
     entries.sort(key=lambda entry: entry["name"].casefold())

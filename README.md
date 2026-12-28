@@ -19,6 +19,18 @@ records without contacting external registries. Builds fetch metadata for exact
 registered PyPI versions and GitHub manifests; they never discover new extension versions. The site serves only static assets and does not execute
 installers or connect to MCP servers.
 
+Required metadata GETs retry temporary connection failures and HTTP
+429/500/502/503/504 at most twice (2s and 4s backoff, respecting server
+retry delays up to 30s). Builds use three concurrent enrichment workers.
+If GitHub Raw still returns a temporary 5xx without a `Retry-After` header
+or a transient transport error, required metadata can be read through GitHub's
+Contents API at the same repository, ref (main or full commit SHA), and path.
+Rate limiting, explicit server retry delays, and permission errors do not
+trigger fallback.
+Permanent errors, invalid JSON, and exhausted requests still fail the build;
+no required metadata is silently dropped. Download statistics remain
+best-effort and do not prevent deployment.
+
 ## Contribute an entry
 
 Add one JSON file under `catalog/extensions/`, `catalog/skills/`, or `catalog/mcp/`.
@@ -92,7 +104,10 @@ required. An extension that deliberately tracks main may instead declare
 declare the same formal versions that the extension's candidate CI requires.
 These two declarations must be reviewed for agreement; historical
 `verified_hosts` are evidence, not a continuing support commitment. The
-existing `requires_deerflow` range also requires any planned formal releases it covers.
+existing `requires_deerflow` range marks matching formal releases already
+in the planned matrix as required; it does not discover or add older releases,
+and does not apply to development snapshots. Use `required_hosts` to add an
+older formal release or request a development snapshot explicitly.
 An older explicitly required formal host is included even when it is not
 the latest. Required hosts must pass; optional incompatible hosts are
 reported separately. Never infer a claimed range from a successful test.
@@ -237,13 +252,10 @@ The latest observed UTC date and snapshot generation date are shown on the page.
 
 ## Metadata fetch failures
 
-Catalog builds and compatibility planning retry transient HTTP failures
-(429, 500, 502, 503, 504), connection failures and timeouts with at most two
-bounded backoff retries. A missing release/file (404), authorization error,
-certificate error or invalid metadata is not treated as a transient failure.
-For GitHub raw file metadata only, exhausted transient failures can fall back
-to the official GitHub Contents API at the same repository, ref and path
-(`main` or an exact full commit SHA). Credentials are restricted to
+Compatibility planning uses the same retry, concurrency-safe metadata reads,
+and fail-closed behavior described in [Build locally](#build-locally).
+A missing release/file (404), authorization error, certificate error or invalid
+metadata is not treated as a transient failure. Credentials are restricted to
 `api.github.com` and are not forwarded on redirects, to PyPI or to raw hosts.
 
 If compatibility planning still fails, the verdict explicitly fails with a
