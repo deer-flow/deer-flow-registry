@@ -37,3 +37,14 @@ class PublishStatusTests(unittest.TestCase):
         api.side_effect = [json.dumps({"workflow_runs": runs}), artifacts, archive(2, full_run=False),
                            artifacts, archive(1, full_run=True)]
         self.assertEqual(latest_report({"demo"})["run_id"], 1)
+
+    def test_not_applicable_report_is_publishable_without_counting_as_success(self):
+        payload = archive(full_run=True)
+        with zipfile.ZipFile(io.BytesIO(payload)) as source:
+            report = json.loads(source.read("compat-status.json"))
+        report["results"][0]["status"] = "not_applicable"
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as output:
+            output.writestr("compat-status.json", json.dumps(report))
+        actual = read_report(data.getvalue(), {"id": 1, "run_attempt": 1}, {"demo"})
+        self.assertEqual(actual["results"][0]["status"], "not_applicable")

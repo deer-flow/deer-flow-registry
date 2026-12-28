@@ -22,7 +22,7 @@ def read_report(blob, run, packages):
     if (report["schema_version"], report["run_id"], report["run_attempt"]) != (1, run["id"], run["run_attempt"]):
         raise ValueError("Report does not match its workflow run")
     rows = report["results"]
-    if not rows or any(row["status"] not in {"passed", "failed", "setup_failed", "missing"} for row in rows):
+    if not rows or any(row["status"] not in {"passed", "failed", "setup_failed", "missing", "not_applicable"} for row in rows):
         raise ValueError("Invalid compatibility results")
     # Reports produced before the full_run flag must cover the entire current catalog.
     if "full_run" not in report:
