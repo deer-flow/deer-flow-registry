@@ -1,0 +1,20 @@
+{
+  "id": "deer-flow/deerflow-extension-vicevox",
+  "kind": "extension",
+  "category": "other",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-vicevox",
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-vicevox"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-vicevox/issues"
+  },
+  "name": "Vicevox",
+  "summary": "Post the images and PDFs a DeerFlow run makes to your own social accounts through ViceVox",
+  "docs_url": "https://github.com/deer-flow/deerflow-extension-vicevox#readme",
+  "compatibility": {
+    "0.1.0": {}
+  }
+}
