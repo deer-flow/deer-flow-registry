@@ -103,14 +103,51 @@ required. An extension that deliberately tracks main may instead declare
 `["current-main"]` and use `host_ref: main`. For stable support,
 declare the same formal versions that the extension's candidate CI requires.
 These two declarations must be reviewed for agreement; historical
-`verified_hosts` are evidence, not a continuing support commitment. The
-existing `requires_deerflow` range marks matching formal releases already
-in the planned matrix as required; it does not discover or add older releases,
-and does not apply to development snapshots. Use `required_hosts` to add an
-older formal release or request a development snapshot explicitly.
+`verified_hosts` are evidence, not a continuing support commitment.
 An older explicitly required formal host is included even when it is not
 the latest. Required hosts must pass; optional incompatible hosts are
 reported separately. Never infer a claimed range from a successful test.
+
+The two declarations control different things. `required_hosts` determines
+the compatibility matrix: each claim is resolved to a host and added to the
+run, so it can pull in a formal release or a development snapshot the run
+would otherwise not test. `requires_deerflow` only filters the matrix that
+already exists — it marks the stable hosts in it as required and never adds
+a host of its own. A range that names no host in the matrix therefore
+requires nothing.
+
+Both declarations shape the automatically discovered matrix. When a run pins
+one specific DeerFlow version, that version is the only host it tests and the
+declared claims are not resolved into additional hosts; the range then
+applies to that single host alone.
+
+```json
+{
+  "compatibility": {
+    "0.2.0": {
+      "required_hosts": ["2.1.0", "dev:8b4903f113b6bc13946ac71c524939c526313b4d"],
+      "requires_deerflow": ">=2.2.0"
+    }
+  }
+}
+```
+
+This record tests four hosts: the latest formal release `2.2.0` and the
+current main snapshot `2.3.0-dev` that automatic discovery starts from, plus
+the two declared in `required_hosts` — the older formal release `2.1.0` and
+the pinned development snapshot. The pinned snapshot carries the same
+`2.3.0-dev` version string as the current main but a different commit, so
+it is a separate host and a separate job. `requires_deerflow` then marks the
+stable releases already in that matrix that satisfy `>=2.2.0`, which here is
+`2.2.0` alone. It changes no part of the matrix: `2.1.0` is present
+because `required_hosts` asked for it, not because the range mentions it,
+and the range cannot bring in a release that was not already planned.
+
+Development snapshots are never filtered by `requires_deerflow`. The range
+applies to formal releases only, so it neither marks a `-dev` host as required
+nor removes one from the matrix; a development snapshot becomes required only
+through `required_hosts`, either as `dev:<full 40-hex SHA>` for a pinned
+snapshot or as `current-main` for the current one.
 
 During the transition, scheduled and manual monitoring preserve the old
 required checks for previously verified host versions when a record has neither
