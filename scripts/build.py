@@ -3,11 +3,17 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import errno
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import socket
+import sys
+import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
@@ -135,15 +141,60 @@ def read_entries():
     return entries
 
 
+def transient_network_error(error):
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, socket.gaierror):
+        return reason.errno == socket.EAI_AGAIN
+    return isinstance(reason, (TimeoutError, ConnectionError)) or (
+        isinstance(reason, OSError)
+        and reason.errno in {errno.ETIMEDOUT, errno.ENETUNREACH, errno.EHOSTUNREACH}
+    )
+
+
+def retry_after(headers):
+    value = headers.get("Retry-After") if headers else None
+    if not value:
+        return 0
+    try:
+        if value.isascii() and value.isdecimal():
+            return int(value)
+        date = parsedate_to_datetime(value)
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=timezone.utc)
+        return max(0, date.timestamp() - time.time())
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def fetch_json(url, accept="application/json"):
+    """Read required metadata, retrying only transient failures."""
     request = Request(url, headers={"Accept": accept, "User-Agent": "deer-flow-registry/1"})
     endpoint = urlsplit(url)
     token = os.environ.get("GH_TOKEN")
     if token and endpoint.scheme == "https" and endpoint.netloc == "api.github.com":
         # Do not forward credentials to redirect targets or other metadata hosts.
         request.add_unredirected_header("Authorization", f"Bearer {token}")
-    with urlopen(request, timeout=25) as response:
-        return json.load(response)
+    for attempt in range(3):
+        delay = 2 ** (attempt + 1)
+        try:
+            with urlopen(request, timeout=25) as response:
+                return json.load(response)
+        except HTTPError as error:
+            if attempt == 2 or error.code not in {429, 500, 502, 503, 504}:
+                raise
+            delay = max(delay, retry_after(error.headers))
+            if delay > 30:
+                # Do not retry sooner than the server requests or stall the build.
+                raise
+            reason = f"HTTP {error.code}"
+            error.close()
+        except OSError as error:
+            if attempt == 2 or not transient_network_error(error):
+                raise
+            reason = type(error).__name__
+        print(f"Temporary error fetching {url} ({reason}); retrying in {delay:g}s",
+              file=sys.stderr, flush=True)
+        time.sleep(delay)
 
 
 def stable_release(index):
@@ -181,10 +232,29 @@ def extension_metadata(entry):
     }
 
 
+def fetch_manifest(repository, manifest_path):
+    """Read the same public main-branch file through Contents API if Raw is unavailable."""
+    path = quote(manifest_path)
+    raw_url = f"https://raw.githubusercontent.com/{repository}/main/{path}"
+    try:
+        return fetch_json(raw_url)
+    except HTTPError as error:
+        # A temporary Raw backend outage is distinct from a missing file,
+        # denied access, or throttling. Do not route around those responses.
+        if error.code not in {500, 502, 503, 504} or (error.headers and error.headers.get("Retry-After")):
+            raise
+        reason = f"HTTP {error.code}"
+        error.close()
+    print(f"GitHub Raw unavailable for {repository}/{path} ({reason}); trying Contents API",
+          file=sys.stderr, flush=True)
+    return fetch_json(f"https://api.github.com/repos/{repository}/contents/{path}?ref=main",
+                      "application/vnd.github.raw+json")
+
+
 def enrich(entry):
     manifest_path = entry.get("documentation", {}).get("manifest_path")
     if manifest_path:
-        manifest = fetch_json(f"https://raw.githubusercontent.com/{entry['id']}/main/{quote(manifest_path)}")
+        manifest = fetch_manifest(entry["id"], manifest_path)
         # Gateway discovery uses the documentation ID even for backend-only entries.
         namespace = nonempty(manifest.get("id"), "manifest id")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", namespace):
@@ -226,7 +296,8 @@ def main():
         print(f"Validated {len(entries)} catalog entries.")
         return
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    # Keep concurrent public metadata requests modest to avoid Raw overload.
+    with ThreadPoolExecutor(max_workers=3) as pool:
         entries = list(pool.map(enrich, entries))
     check_namespaces(entries)
     entries.sort(key=lambda entry: entry["name"].casefold())
