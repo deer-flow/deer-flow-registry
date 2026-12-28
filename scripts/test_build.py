@@ -1,8 +1,12 @@
 import io
+import json
+import ssl
+from contextlib import redirect_stderr
 import unittest
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler
 
 import build
@@ -109,3 +113,106 @@ class FetchJsonTests(unittest.TestCase):
             request, None, 302, "Found", {}, "https://example.org/"
         )
         self.assertIsNone(redirected.get_header("Authorization"))
+
+
+    def test_manifest_enrichment_recovers_from_github_raw_503(self):
+        url = "https://raw.githubusercontent.com/owner/demo/main/manifest.json"
+        entry = {"kind": "extension", "id": "owner/demo",
+                 "repository_url": "https://github.com/owner/demo",
+                 "documentation": {"manifest_path": "manifest.json"}}
+        manifest = {"id": "demo", "locales": {"en-US": {"title": "Demo", "description": "Example"}}}
+        error = HTTPError(url, 503, "Backend.max_conn reached", {}, None)
+        with patch.object(build, "urlopen", side_effect=[error, io.BytesIO(json.dumps(manifest).encode())]) as fetch, \
+                patch("time.sleep") as sleep, patch.object(build, "extension_metadata", return_value=None), \
+                patch.dict(build.os.environ, {"GH_TOKEN": "test-token"}), redirect_stderr(io.StringIO()) as stderr:
+            result = build.enrich(entry)
+        self.assertEqual(result["namespace"], "demo")
+        self.assertEqual(result["name"], "Demo")
+        self.assertEqual(fetch.call_count, 2)
+        self.assertTrue(all(c.args[0].get_header("Authorization") is None for c in fetch.call_args_list))
+        sleep.assert_called_once_with(2)
+        self.assertIn("503", stderr.getvalue())
+
+    def test_pypi_index_recovers_from_timeout_then_http_error(self):
+        url = "https://pypi.org/simple/demo/"
+        accept = "application/vnd.pypi.simple.v1+json"
+        with patch.object(build, "urlopen", side_effect=[URLError(TimeoutError("TLS handshake timed out")),
+                HTTPError(url, 502, "unavailable", {}, None), io.BytesIO(b'{"files": []}')]) as fetch, \
+                patch("time.sleep") as sleep, redirect_stderr(io.StringIO()):
+            self.assertEqual(build.fetch_json(url, accept), {"files": []})
+        self.assertEqual(sleep.call_args_list, [call(2), call(4)])
+        self.assertTrue(all(c.args[0].get_header("Accept") == accept and c.kwargs["timeout"] == 25
+                            for c in fetch.call_args_list))
+
+    def test_retry_after_is_respected_but_bounded(self):
+        url = "https://api.github.com/repos/owner/demo"
+        with patch.object(build, "urlopen", side_effect=[HTTPError(url, 429, "slow down", {"Retry-After": "9"}, None),
+                io.BytesIO(b'{"ok": true}')]) as fetch, patch("time.sleep") as sleep, \
+                patch.dict(build.os.environ, {"GH_TOKEN": "test-token"}), redirect_stderr(io.StringIO()):
+            self.assertEqual(build.fetch_json(url), {"ok": True})
+        sleep.assert_called_once_with(9)
+        self.assertTrue(all(c.args[0].get_header("Authorization") == "Bearer test-token" for c in fetch.call_args_list))
+        with patch.object(build, "urlopen", side_effect=HTTPError(url, 503, "wait", {"Retry-After": "31"}, None)) as fetch, \
+                patch("time.sleep") as sleep, self.assertRaises(HTTPError):
+            build.fetch_json(url)
+        fetch.assert_called_once()
+        sleep.assert_not_called()
+
+    def test_retry_exhaustion_still_fails(self):
+        url = "https://raw.githubusercontent.com/owner/demo/main/manifest.json"
+        failures = [HTTPError(url, 503, "unavailable", {}, None) for _ in range(3)]
+        with patch.object(build, "urlopen", side_effect=failures) as fetch, patch("time.sleep") as sleep, \
+                redirect_stderr(io.StringIO()), self.assertRaises(HTTPError) as caught:
+            build.fetch_json(url)
+        self.assertEqual(caught.exception.code, 503)
+        self.assertEqual(fetch.call_count, 3)
+        self.assertEqual(sleep.call_args_list, [call(2), call(4)])
+
+    def test_permanent_http_and_certificate_errors_are_not_retried(self):
+        url = "https://pypi.org/pypi/demo/json"
+        for error in (HTTPError(url, 404, "not found", {}, None), HTTPError(url, 403, "forbidden", {}, None),
+                      URLError(ssl.SSLCertVerificationError("bad certificate"))):
+            with self.subTest(error=error), patch.object(build, "urlopen", side_effect=error) as fetch, \
+                    patch("time.sleep") as sleep, self.assertRaises(type(error)):
+                build.fetch_json(url)
+            fetch.assert_called_once()
+            sleep.assert_not_called()
+
+    def test_invalid_json_is_not_retried(self):
+        with patch.object(build, "urlopen", return_value=io.BytesIO(b'invalid')) as fetch, \
+                patch("time.sleep") as sleep, self.assertRaises(json.JSONDecodeError):
+            build.fetch_json("https://pypi.org/pypi/demo/json")
+        fetch.assert_called_once()
+        sleep.assert_not_called()
+
+
+    def test_manifest_falls_back_to_same_github_contents_after_persistent_503(self):
+        raw = "https://raw.githubusercontent.com/owner/demo/main/nested/manifest.json"
+        api = "https://api.github.com/repos/owner/demo/contents/nested/manifest.json?ref=main"
+        manifest = {"id": "demo", "locales": {"en-US": {"title": "Demo", "description": "Example"}}}
+        entry = {"kind": "extension", "id": "owner/demo",
+                 "repository_url": "https://github.com/owner/demo",
+                 "documentation": {"manifest_path": "nested/manifest.json"}}
+        failures = [HTTPError(raw, 503, "Backend.max_conn reached", {}, None) for _ in range(3)]
+        with patch.object(build, "urlopen", side_effect=[*failures, io.BytesIO(json.dumps(manifest).encode())]) as fetch, \
+                patch("time.sleep") as sleep, patch.object(build, "extension_metadata", return_value=None), \
+                patch.dict(build.os.environ, {"GH_TOKEN": "test-token"}), redirect_stderr(io.StringIO()):
+            self.assertEqual(build.enrich(entry)["namespace"], "demo")
+        requests = [item.args[0] for item in fetch.call_args_list]
+        self.assertEqual([req.full_url for req in requests], [raw, raw, raw, api])
+        self.assertEqual(requests[-1].get_header("Accept"), "application/vnd.github.raw+json")
+        self.assertTrue(all(req.get_header("Authorization") is None for req in requests[:-1]))
+        self.assertEqual(requests[-1].get_header("Authorization"), "Bearer test-token")
+        self.assertEqual(sleep.call_args_list, [call(2), call(4)])
+
+    def test_manifest_does_not_fallback_for_permanent_or_rate_limit_errors(self):
+        raw = "https://raw.githubusercontent.com/owner/demo/main/manifest.json"
+        for code, headers, expected_calls in ((404, {}, 1), (403, {}, 1), (429, {}, 3),
+                                              (503, {"Retry-After": "60"}, 1)):
+            with self.subTest(code=code, headers=headers), patch.object(build, "urlopen", side_effect=[
+                HTTPError(raw, code, "failure", headers, None) for _ in range(expected_calls)]) as fetch, \
+                    patch("time.sleep"), redirect_stderr(io.StringIO()), self.assertRaises(HTTPError):
+                build.enrich({"kind": "extension", "id": "owner/demo",
+                              "documentation": {"manifest_path": "manifest.json"}})
+            self.assertEqual(fetch.call_count, expected_calls)
+            self.assertTrue(all(c.args[0].full_url == raw for c in fetch.call_args_list))

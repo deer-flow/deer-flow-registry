@@ -19,6 +19,15 @@ records without contacting external registries. Builds fetch public PyPI and
 GitHub metadata. The site serves only static assets and does not execute
 installers or connect to MCP servers.
 
+Required metadata GETs retry temporary connection failures and HTTP
+429/500/502/503/504 at most twice (2s and 4s backoff, respecting server
+retry delays up to 30s). Builds use three concurrent enrichment workers.
+If GitHub Raw still returns a temporary 5xx without a `Retry-After` header,
+the manifest is read through GitHub's Contents API at the same `main` path.
+Permanent errors, invalid JSON, and exhausted requests still fail the build;
+no required metadata is silently dropped. Download statistics remain
+best-effort and do not prevent deployment.
+
 ## Contribute an entry
 
 Add one JSON file under `catalog/extensions/`, `catalog/skills/`, or `catalog/mcp/`.
