@@ -9,7 +9,13 @@
   },
   "support": {
     "level": "community-listed",
-    "issue_url": "https://github.com/deer-flow/deerflow-extension-vicevox/issues"
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-vicevox/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "zhom"
+      }
+    ]
   },
   "name": "Vicevox",
   "summary": "Post the images and PDFs a DeerFlow run makes to your own social accounts through ViceVox",
