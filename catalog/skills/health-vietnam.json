@@ -1,0 +1,24 @@
+{
+  "id": "healthvietnam/healthvietnam.com",
+  "kind": "skill_pack",
+  "category": "knowledge",
+  "name": "Health Vietnam Clinical & Nutrition Skills",
+  "summary": "Five CC-BY-4.0 SKILL.md skills for evidence-based medical Q&A, blood-test interpretation, WHO Asia-Pacific nutrition, maternal wellness, and 15-language health navigation backed by a zero-auth Remote MCP server.",
+  "repository_url": "https://github.com/healthvietnam/healthvietnam.com",
+  "docs_url": "https://github.com/healthvietnam/healthvietnam.com/tree/main/skills",
+  "distribution": {
+    "type": "git",
+    "ref": "cb384e8cb3a7a889f04489cb3bb5f943768b107b",
+    "path": "skills"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/healthvietnam/healthvietnam.com/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "pluginmd"
+      }
+    ]
+  }
+}
