@@ -30,6 +30,11 @@
         {
           "version": "2.3.0-dev",
           "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/52202828731/job/161428576635"
+        },
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/52652143634/job/162939873079",
+          "host_commit": "5ee04537c66bdcddfeb24e49f38f6aaef71a02b6"
         }
       ]
     }
