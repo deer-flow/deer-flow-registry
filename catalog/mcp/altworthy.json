@@ -1,0 +1,18 @@
+{
+  "id": "robertkeus/altworthy-mcp",
+  "kind": "mcp",
+  "category": "knowledge",
+  "name": "Altworthy",
+  "summary": "Find alternatives to Big Tech apps and compare ownership, pricing and licenses using dated sources.",
+  "repository_url": "https://github.com/robertkeus/altworthy-mcp",
+  "docs_url": "https://altworthy.com/agents",
+  "distribution": {
+    "type": "mcp-registry",
+    "server_id": "com.altworthy/directory",
+    "version": "1.0.0"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/robertkeus/altworthy-mcp/issues"
+  }
+}
