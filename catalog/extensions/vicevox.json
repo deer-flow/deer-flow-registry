@@ -1,0 +1,42 @@
+{
+  "id": "deer-flow/deerflow-extension-vicevox",
+  "kind": "extension",
+  "category": "other",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-vicevox",
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-vicevox"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-vicevox/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "zhom"
+      }
+    ]
+  },
+  "name": "Vicevox",
+  "summary": "Post the images and PDFs a DeerFlow run makes to your own social accounts through ViceVox",
+  "docs_url": "https://github.com/deer-flow/deerflow-extension-vicevox#readme",
+  "compatibility": {
+    "0.1.0": {
+      "verified_hosts": [
+        {
+          "version": "2.2.0",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/52202828731/job/161428576521"
+        },
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/52202828731/job/161428576635"
+        },
+        {
+          "version": "2.3.0-dev",
+          "ci_url": "https://github.com/deer-flow/deer-flow-registry/actions/runs/52652143634/job/162939873079",
+          "host_commit": "5ee04537c66bdcddfeb24e49f38f6aaef71a02b6"
+        }
+      ]
+    }
+  }
+}
