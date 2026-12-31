@@ -1,0 +1,18 @@
+{
+  "id": "tekliner/improvado-mcp",
+  "kind": "mcp",
+  "category": "other",
+  "repository_url": "https://github.com/tekliner/improvado-mcp",
+  "name": "Improvado MCP",
+  "summary": "Query connected marketing data for campaign spend and conversions across ad platforms. Connect over Streamable HTTP with OAuth and an Improvado account.",
+  "docs_url": "https://improvado.io/docs-section-topic/improvado-mcp",
+  "distribution": {
+    "type": "mcp-registry",
+    "server_id": "io.improvado/mcp",
+    "version": "1.1.0"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/tekliner/improvado-mcp/issues"
+  }
+}
