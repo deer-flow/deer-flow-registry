@@ -1,0 +1,26 @@
+{
+  "id": "deer-flow/deerflow-extension-bots",
+  "kind": "extension",
+  "category": "workspace",
+  "repository_url": "https://github.com/deer-flow/deerflow-extension-bots",
+  "distribution": {
+    "type": "pypi",
+    "package": "deerflow-extension-bots"
+  },
+  "support": {
+    "level": "community-listed",
+    "issue_url": "https://github.com/deer-flow/deerflow-extension-bots/issues",
+    "maintainers": [
+      {
+        "type": "github-user",
+        "login": "yukooshima"
+      }
+    ]
+  },
+  "documentation": {
+    "manifest_path": "deerflow_extension_bots/deerflow-extension.json"
+  },
+  "compatibility": {
+    "0.1.1": {}
+  }
+}
